@@ -9224,16 +9224,29 @@ danhHacKiem=function (a,st) {
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<div id="mp" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;font:14px sans-serif;color:#fff;background:#1a1430dd;border:1px solid #ffd166;border-radius:10px;padding:5px 8px;white-space:nowrap">
-<button id="mpMo">👥 Chơi chung</button>
-<span id="mpKhung" hidden><button id="mpTao">Tạo phòng</button> <input id="mpMa" placeholder="Mã phòng" size="8" maxlength="6"> <button id="mpVao">Vào</button></span>
+<style>
+#mp{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:30%;transform:translateX(-50%);z-index:30;font:14px sans-serif;color:#fff;text-align:center;max-width:58vw}
+#mp button,#mp input{font:bold 14px sans-serif;border-radius:9px;border:1px solid #ffd166;padding:7px 10px;background:#241a44;color:#fff}
+#mp input{width:7em;text-transform:uppercase;text-align:center;background:#fff;color:#111}
+#mpKhung{margin-top:5px;padding:8px;background:#1a1430f2;border:1px solid #ffd166;border-radius:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:220px}
+#mpKhung[hidden],#mpMoi[hidden]{display:none}
+#mpTin{display:block;margin-top:3px;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none}
+</style>
+<div id="mp"><button id="mpMo">👥 Chơi chung</button>
+<div id="mpKhung" hidden><button id="mpTao">Tạo phòng</button><input id="mpMa" placeholder="Mã phòng" maxlength="6"><button id="mpVao">Vào</button><button id="mpMoi" hidden>📨 Gửi link mời</button></div>
 <span id="mpTin"></span></div>
 <script>
 (() => {
 const $ = id => document.getElementById(id), TIEN = "hiepsi-dq4-";
 const ban = new Map(), biet = new Map();     // bạn bè; quái đã biết (máy khách)
 let peer, chu, tang = 0, phongCu, soQuai = 0, phongNhan, tangNhan = 0;
-const tin = s => $("mpTin").textContent = " " + s;
+const tin = s => $("mpTin").textContent = s;
+let maPhong = "";
+$("mpMoi").onclick = async () => {
+  const link = location.origin + location.pathname + "?phong=" + maPhong;
+  try { if (navigator.share) await navigator.share({title:"Vào phòng chơi cùng mình", url:link}); else { await navigator.clipboard.writeText(link); tin("Đã chép link mời"); } }
+  catch { prompt("Chép link này gửi bạn bè:", link); }
+};
 $("mpMo").onclick = () => $("mpKhung").hidden = !$("mpKhung").hidden;
 for (const e of ["keydown", "keyup", "pointerdown"]) $("mp").addEventListener(e, v => v.stopPropagation());
 function moPeer(id, xong) {
@@ -9241,14 +9254,17 @@ function moPeer(id, xong) {
   if (peer) peer.destroy();
   peer = id ? new Peer(id) : new Peer();
   peer.on("open", xong);
+  peer.on("disconnected", () => setTimeout(() => peer.destroyed || peer.reconnect(), 1000));
   peer.on("error", e => tin("Lỗi kết nối: " + e.type));
 }
 $("mpTao").onclick = () => {
   const bang = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const ma = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => bang[n % 32]).join("");
   MP.khach = false; tin("Đang tạo…");
+  let daMo = false;
   moPeer(TIEN + ma, () => {
-    tin("Mã phòng: " + ma); $("mpKhung").hidden = true;
+    if (daMo) return; daMo = true;
+    maPhong = ma; tin("Mã phòng: " + ma); $("mpMoi").hidden = false;
     peer.on("connection", c => {
       if (ban.size >= 3) return c.on("open", () => c.close());
       c.on("open", () => { ban.set(c.peer, {c}); tangNhanLai(); });
@@ -9281,7 +9297,7 @@ function nhanCuaKhach(id, d) {
   for (const [i, st] of d.danh) { const q = quai.find(q => q.id === i); if (q && st > 0) { q.mau -= st; q.dau = 8; } }
 }
 function guiTuChu() {
-  if (sanh) return ban.forEach(b => b.c.send({cho:true}));
+  if (sanh) { const ds = [["chu", nguoi()], ...[...ban].map(([id, b]) => [id, b.ng])]; phongCu = null; return ban.forEach((b, id) => b.c.send({cho:true, khac:ds.filter(([i, n]) => i != id && n).map(x => x[1])})); }
   let banDo;
   if (phong !== phongCu) {
     phongCu = phong; tang++;
@@ -9297,7 +9313,7 @@ function guiTuChu() {
 }
 let khac = [];
 function nhanCuaChu(d) {
-  if (d.cho) return tin("Chờ chủ phòng vào hầm ngục…");
+  if (d.cho) { khac = d.khac; return tin(sanh ? "Đang ở phòng chờ cùng chủ phòng" : "Chủ phòng đã về phòng chờ"); }
   if (sanh) batDau();
   const tangMoi = d.banDo && tangNhan && d.tang !== tangNhan;
   if (d.banDo) {
@@ -9338,11 +9354,14 @@ setInterval(() => {
   if (!MP.khach && ban.size && thua && !sanh && ((khoaCu && !khoa) || tang !== tangCu)) hoiSinh();
   khoaCu = khoa; tangCu = tang;
   if (!MP.khach) { if (ban.size) guiTuChu(); return; }
-  if (!chu?.open || sanh) return;
+  if (!chu?.open) return;
+  if (sanh) return chu.send({ng:nguoi(), danh:[]});
   const danh = [];
   for (const [id, q] of biet) if (q._h > q.mau) { danh.push([id, q._h - Math.max(q.mau, 0)]); q._h = q.mau; }
   chu.send({ng:nguoi(), danh});
 }, 80);
+const moi = new URLSearchParams(location.search).get("phong");
+if (moi) { $("mpMa").value = moi; setTimeout(() => $("mpVao").onclick(), 600); }
 // quái nhắm người gần nhất (máy chủ phòng tính)
 MP.huong = q => {
   let m = ta, gan = thua ? Infinity : Math.hypot(ta.x-q.x, ta.y-q.y);
@@ -9353,7 +9372,6 @@ MP.huong = q => {
   return Math.atan2(m.y-q.y, m.x-q.x);
 };
 MP.ve = () => {
-  if (sanh) return;
   const ds = MP.khach ? khac : [...ban.values()].map(b => b.ng).filter(Boolean);
   ds.forEach((n, i) => {
     for (const [x, y, dx, dy, m] of n.dan || []) { g.strokeStyle = m; g.lineWidth = 5; g.beginPath(); g.moveTo(x-dx*1.5, y-dy*1.5); g.lineTo(x, y); g.stroke(); tron(x, y, 4, "#fff"); }
