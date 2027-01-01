@@ -526,6 +526,7 @@ function muaSkin(d) {      // trả về false nếu không đủ đá
   ngoc -= GIA_SKIN[k]; skinMua.push(k); try { localStorage.setItem("hsSkinMua", JSON.stringify(skinMua)); } catch {} luu(); return true;
 }
 function moShopTP() {
+  if (!window.SKIN_TC) { bao = 150; loiBao = "Game đang tải skin, chờ vài giây rồi thử lại"; return; }
   dung = true;
   let o = document.getElementById("shopTP");
   if (!o) {
