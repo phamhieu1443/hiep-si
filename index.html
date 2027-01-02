@@ -597,31 +597,25 @@ addEventListener("keydown", e => {
 const thu = {x:0, y:0, hoi:0, huong:1};
 try {
   const l = JSON.parse(localStorage.getItem("hiepSiLuu") || "{}");
-  ngoc = +l.ngoc || 0; capNC = {...capNC, ...l.capNC}; nvChon = +l.nv || 0; if (l.doKho != null) doKho = +l.doKho; thucTinhSan = !!l.tt && (["light","ice","dark","magma","loi"].some(h => daMua("v2_"+h)) || daMua("v2") || daMua("v2_fire")); coThu = l.thu !== false;
+  ngoc = +l.ngoc || 0; capNC = {...capNC, ...l.capNC}; nvChon = +l.nv || 0; if (l.doKho != null) doKho = +l.doKho; thucTinhSan = !!l.tt && (["light","ice","dark","magma","loi","venom","rong"].some(h => daMua("v2_"+h)) || daMua("v2") || daMua("v2_fire")); coThu = l.thu !== false;
   if (Array.isArray(l.tpCo)) tpCo = l.tpCo; tpChon = +l.tp || 0;
 } catch {}
-// ===== MỞ KHÓA V2 / V3 BẰNG NGỌC (mua một lần) =====
-const GIA_V2 = 1000, GIA_V3 = 2000;   // đổi giá ở đây
-function coTT() { return thucTinhSan && (SkillSystem.trai == "fire" ? daMua("v2_fire") : daMua("v2") || daMua("v2_"+SkillSystem.trai)); }
+// Người chơi mới chưa có Power. Ai đã có dữ liệu lưu từ trước thì giữ trái đang dùng.
+try { if (localStorage.getItem("hiepSiGiu") === null) localStorage.setItem("hiepSiGiu", localStorage.getItem("hiepSiLuu") ? String(nvChon) : "-1"); } catch {}
+// ===== MỞ KHÓA V2 / V3: chỉ bằng đánh tông đồ đủ điểm =====
+function coTT() { return SkillSystem.trai == "fire" ? daMua("v2_fire") : daMua("v2") || daMua("v2_"+SkillSystem.trai); }   // mở V2 là tự bật
+function chonXoay(v) { try { if (v !== undefined) localStorage.setItem("hiepSiDungXoay", v ? "1" : "0"); return localStorage.getItem("hiepSiDungXoay") == "1"; } catch { return false; } }
 function daMua(k) { try { return !!JSON.parse(localStorage.getItem("hiepSiMua") || "{}")[k]; } catch { return false; } }
-function muaMo(k, gia, ten) {
-  if (daMua(k)) return true;
-  if (ngoc < gia) { bao = 150; loiBao = ten + ": cần " + gia + " ngọc (đang có " + ngoc + ")"; return false; }
-  const dongY = confirm("Mở khóa " + ten + " với giá " + gia + " ngọc?");
-  for (const p in phim) phim[p] = false; chuot.giu = false;
-  if (!dongY) return false;
-  try { const m = JSON.parse(localStorage.getItem("hiepSiMua") || "{}"); m[k] = 1; localStorage.setItem("hiepSiMua", JSON.stringify(m)); } catch { return false; }
-  ngoc -= gia; luu(); return true;
-}
 function luu() { try { localStorage.setItem("hiepSiLuu", JSON.stringify({ngoc, capNC, nv:nvChon, doKho, tt:thucTinhSan, thu:coThu, tp:tpChon, tpCo, tpQ:typeof tpQuy == "number" ? tpQuy : 0, skD:typeof skinDoc == "number" ? skinDoc : 0, v3:typeof v3 == "object" ? v3 : {}})); } catch {} }
 function taoTa(i, x, y) {
   if (!NV[i]) i = 0;
   const n = NV[i], mau = n.mau+capNC.mau, giap = n.giap+capNC.giap, nl = n.nl+capNC.nl*30;
-  nvChon = i; SkillSystem.trai = n.trai;
+  nvChon = i; SkillSystem.trai = typeof coPower != "function" || coPower(i) ? n.trai : ""; if (sanh) SkillSystem.tt = coTT();
   ta = {an:0, x, y, mau, mauMax:mau, giap, giapMax:giap, nl, nlMax:nl, cho_giap:240, luc:999,
     suc:11, hs:1, nhip:1, hc:1, toc:3.8, tam:90, hoi:0, hoiChem:18, thu:0, xuyen:false, them:0, o:n.trai == "fire" ? [8, 0] : [0, 8], dang:0};
   if (sanh) { ta.o = [vkMang(), 8]; ta.tuChon = true; }   // ở sảnh cầm sẵn Súng Lục tân thủ
   SkillSystem.reset(); SkillSystem.tt = coTT(); vu = SUNG[ta.o[0]].hinh;
+  if (typeof XO == "object" && SkillSystem.trai && SkillSystem.xoay !== chonXoay()) { SkillSystem.xoay = chonXoay(); XO.mauNut(); }
   thu.x = x-50; thu.y = y+20;
 }
 function traThuong() {                            // đổi thành tích một lượt chơi ra ngọc
@@ -637,7 +631,7 @@ function choiMoi() {                              // về sảnh
   taoTa(nvChon, p.cx, p.cy-70); traVK(vkTruoc); vkTruoc = null;
   vatPham.push({loai:"den", x:p.cx, y:p.cy-190}, {loai:"conggacha", x:p.cx+205, y:p.cy-185}, {loai:"congtest", x:p.cx+680, y:p.cy-20});
   NC.forEach((c, i) => vatPham.push({loai:"nc", i, x:p.cx-660, y:p.cy-200+i*120}));
-  vatPham.push({loai:"tp", x:p.cx+240, y:p.cy+240}, {loai:"cua", x:p.cx, y:p.cy+300}, {loai:"dokho", x:p.cx+470, y:p.cy-250}, {loai:"thuctinh", x:p.cx+600, y:p.cy-250}, {loai:"thu", x:p.cx-330, y:p.cy+300});
+  vatPham.push({loai:"tp", x:p.cx+240, y:p.cy+240}, {loai:"cua", x:p.cx, y:p.cy+300}, {loai:"dokho", x:p.cx+470, y:p.cy-250}, {loai:"thu", x:p.cx-330, y:p.cy+300});
   vatPham.push({loai:"tiemgiap", x:p.cx-150, y:p.cy-30}, {loai:"xoay", x:p.cx+170, y:p.cy+40});
   quai.push({nom:true, log:[], tong:0, loai:0, cd:0, luot:0, bang:0, toc:0, r:24, dau:0, mau:1e9, mauMax:1e9, x:p.cx+540, y:p.cy+60});
   vatCanSanh(p); veNen();
@@ -646,7 +640,7 @@ function batDau(i = nvChon) {                     // rời sảnh, vào hầm ng
   sanh = false; daTra = false, daNhan = 0; chonNV = false; chuong = man = dot = 1; vang = ha = 0; chon = null; thua = thang = dung = false;
   const giu = ta.o.slice(), tay = ta.dang, daChon = ta.tuChon && (giu[0] != 0 || giu[1] != 8); taoTa(i, 0, 0); if (daChon || giu.some(k => k != null && (SUNG[k].hinh == 13 || SUNG[k].hac || SUNG[k].combo || SUNG[k].giao || SUNG[k].hinh == 14))) { ta.o = giu; ta.dang = tay; vu = SUNG[ta.o[tay]].hinh; } taoTang(); thu.x = ta.x-40; thu.y = ta.y+20; luu();
 }
-const VAT_SANH = ["tiemgiap","tp","den","quy","ra","nv","nc","cua","dokho","thuctinh","thu","tongdo","xoay","kho","conggacha","lucifer","ragacha","congtest","ratest","khotest","traitest"];
+const VAT_SANH = ["tiemgiap","tp","den","quy","ra","nv","nc","cua","dokho","thuctinh","thu","tongdo","xoay","kho","conggacha","lucifer","ragacha","congtest","ratest","khotest","traitest","khotrai"];
 function tuongTacSanh(v) {
   if (v.loai == "conggacha") return vaoGacha();
   if (v.loai == "congtest") return vaoTest();
@@ -657,6 +651,7 @@ function tuongTacSanh(v) {
   if (v.loai == "ragacha") return raGacha();
   if (v.loai == "xoay") return XO.hoc();
   if (v.loai == "kho") return moKhoManh();
+  if (v.loai == "khotrai") return moKhoTrai();
   if (v.loai == "tiemgiap") { mechaMac = !mechaMac; capNhatMecha(); bao = 100; loiBao = mechaMac ? "Đã mặc Mecha Xích Giáp: +10 giáp, chỉ dùng kiếm" : "Đã cởi giáp mecha"; keu(mechaMac ? 300 : 500, .35, "sawtooth", mechaMac ? 900 : 200, .08); return; }
   if (v.loai == "cua") return window.MP?.khach ? batDau() : DAU.menu();
   if (v.loai == "tp") return moShopTP();
@@ -667,7 +662,7 @@ function tuongTacSanh(v) {
   if (v.loai == "nv" && !coPower(v.i)) { bao = 90; loiBao = "Chưa sở hữu " + NV[v.i].ten; return; }
   if (v.loai == "nv") { const x = ta.x, y = ta.y; taoTa(v.i, x, y); VFX.sao(x, y, 80); bao = 90; loiBao = "Đã chọn power " + NV[v.i].ten; }
   if (v.loai == "dokho") doKho = (doKho+1)%3;
-  if (v.loai == "thuctinh") { if (SkillSystem.trai == "fire" && !daMua("v2_fire")) { bao = 150; loiBao = "Lửa V2: đấu tông đồ ở cổng Hầm ngục"; return; } if (!thucTinhSan && SkillSystem.trai != "fire" && !daMua("v2_"+SkillSystem.trai) && !muaMo("v2", GIA_V2, "Thức tỉnh V2")) return; thucTinhSan = !thucTinhSan; SkillSystem.tt = coTT(); VFX.sao(v.x, v.y, 70); }
+  if (v.loai == "thuctinh") { if (SkillSystem.trai == "fire" && !daMua("v2_fire")) { bao = 150; loiBao = "Lửa V2: đấu tông đồ ở cổng Hầm ngục"; return; } if (!thucTinhSan && SkillSystem.trai != "fire" && !daMua("v2_"+SkillSystem.trai) && !daMua("v2")) { bao = 180; loiBao = "V2: thắng Raid ở cổng Hầm ngục để mở"; return; } thucTinhSan = !thucTinhSan; SkillSystem.tt = coTT(); VFX.sao(v.x, v.y, 70); }
   if (v.loai == "thu") coThu = !coThu;
   if (v.loai == "nc") {
     const c = NC[v.i], cap = capNC[c.id];
@@ -684,8 +679,9 @@ function chuThichSanh(v) {
   if (v.loai == "conggacha") return "Vào phòng Gacha";
   if (v.loai == "lucifer") return "Quay power & vũ khí";
   if (v.loai == "ragacha") return "Về sảnh";
-  if (v.loai == "xoay") return coXoay ? "Trò chuyện với Lão Tám Xoáy" : "Học Xoáy Vàng";
+  if (v.loai == "xoay") return coPower(nvChon) ? (SkillSystem.xoay ? "Lão Tám Xoáy: đổi lại Power" : "Lão Tám Xoáy: chuyển sang Xoáy") : coXoay ? "Trò chuyện với Lão Tám Xoáy" : "Học Xoáy Vàng";
   if (v.loai == "kho") return "Mở kho vũ khí";
+  if (v.loai == "khotrai") return "Lấy Power";
   if (v.loai == "tp") return "Cửa hàng trang phục";
   if (v.loai == "cua") return "Vào hầm ngục (" + DK().ten + ")";
   if (v.loai == "den") return "Vào Đền Ác Quỷ";
@@ -694,7 +690,7 @@ function chuThichSanh(v) {
   if (v.loai == "tongdo") return TONGDO[v.i].ten + (v.i == 0 ? " · thức tỉnh V3" : "");
   if (v.loai == "nv") return (v.i == nvChon ? "Đang dùng power " : "Đổi sang power ") + NV[v.i].ten;
   if (v.loai == "dokho") return "Đổi độ khó: " + DK().ten;
-  if (v.loai == "thuctinh") return "Thức tỉnh: " + (thucTinhSan ? "BẬT → tắt" : daMua("v2") ? "TẮT → bật" : "mở khóa " + GIA_V2 + " ngọc");
+  if (v.loai == "thuctinh") return "Thức tỉnh: " + (thucTinhSan ? "BẬT → tắt" : daMua("v2") || daMua("v2_"+SkillSystem.trai) ? "TẮT → bật" : "mở bằng Raid");
   if (v.loai == "thu") return coThu ? "Cho cáo ở nhà" : "Dắt cáo đi cùng";
   if (v.loai == "lucifer") return "Quay power & vũ khí";
   if (v.loai == "tiemgiap") return mechaMac ? "Cởi giáp Mecha" : "Mặc giáp Mecha (miễn phí)";
@@ -741,6 +737,7 @@ function veVatSanh(v) {
   if (v.loai == "lucifer") return veLucifer(v.x, v.y);
   if (v.loai == "ragacha") { g.save(); g.globalCompositeOperation = "lighter"; dan_(sang("#8b46ff", 70), v.x, v.y); g.restore(); chuVien("⬇ Về sảnh", v.x, v.y, 16, "#8fe4ff"); return; }
   if (v.loai == "xoay") return veLaoXoay(v.x, v.y);
+  if (v.loai == "khotrai" || v.loai == "kho") return veBeGacha(v.x, v.y, v.loai == "kho");
   if (v.loai == "kho") {   // thủ kho đứng cạnh rương
     g.fillStyle = "#6b4a2b"; g.fillRect(v.x+18, v.y-10, 40, 28); g.fillStyle = "#ffd166"; g.fillRect(v.x+18, v.y-2, 40, 4); g.fillRect(v.x+35, v.y-4, 7, 10);
     hiepSi(v.x-8, v.y, "#8a5cf6"); chuVien("🗡️ Kho đồ", v.x, v.y-66, 16, "#8fe4ff"); return;
@@ -1001,7 +998,7 @@ function vaoGacha() {
   quai = []; dan = []; danQ = []; hat = []; so = []; vat = []; vatPham = []; duoc = []; khoa = null;
   const p = {gx:1, gy:1, loai:"gacha", w:900, h:640, cx:O_W*1.5, cy:O_H*1.5, xong:true, tham:true};
   p.x = p.cx-p.w/2; p.y = p.cy-p.h/2; phong = [p]; noi = []; LOI = [{x:p.x, y:p.y, w:p.w, h:p.h}];
-  vatPham.push({loai:"lucifer", x:p.cx, y:p.cy-100}, {loai:"ragacha", x:p.cx, y:p.cy+250}, {loai:"kho", x:p.cx+260, y:p.cy-80});
+  vatPham.push({loai:"lucifer", x:p.cx, y:p.cy-100}, {loai:"ragacha", x:p.cx, y:p.cy+250}, {loai:"kho", x:p.cx+260, y:p.cy-80}, {loai:"khotrai", x:p.cx-260, y:p.cy-80});
   vat.push({k:2, x:p.cx, y:p.cy-94, r:22});
   ta.x = p.cx; ta.y = p.cy+90; thu.x = ta.x-40; thu.y = ta.y+20; veNen();
   VFX.sao(ta.x, ta.y, 90); keu(200,.6,"sine",800,.1);
@@ -1013,14 +1010,58 @@ function raGacha() {
 function veNenGacha(n, p) {
   const {cx, cy} = p;
   for (let y = p.y, h = 0; y < p.y+p.h; y += 60, h++) for (let x = p.x, k = 0; x < p.x+p.w; x += 60, k++) {
-    n.fillStyle = (h+k)%2 ? "#3d2a63" : "#49327a"; n.fillRect(x, y, Math.min(60, p.x+p.w-x), Math.min(60, p.y+p.h-y)); }
+    n.fillStyle = (h+k)%2 ? "#1c1033" : "#22143d"; n.fillRect(x, y, Math.min(60, p.x+p.w-x), Math.min(60, p.y+p.h-y)); }
   n.fillStyle = "#3a0a1c"; n.fillRect(p.x, p.y-52, p.w, 52);
   n.fillStyle = "#c99a55"; n.fillRect(p.x, p.y-58, p.w, 8);
-  n.fillStyle = "#7a0f2a"; n.fillRect(cx-60, cy-60, 120, 340);
+  n.fillStyle = "#6d0f2c"; n.fillRect(cx-60, cy-60, 120, 340);
+  n.fillStyle = "#2bd4ff44"; n.strokeStyle = "#9ee6ff"; n.lineWidth = 4; n.beginPath(); n.ellipse(cx, cy+250, 44, 20, 0, 0, 7); n.fill(); n.stroke();
   n.strokeStyle = "#ffd166"; n.lineWidth = 4; n.strokeRect(cx-52, cy-52, 104, 324);
-  for (const r of [150, 118, 60]) { n.beginPath(); n.ellipse(cx, cy-90, r, r*.55, 0, 0, 7); n.stroke(); }
+  for (const r of []) { n.beginPath(); n.ellipse(cx, cy-90, r, r*.55, 0, 0, 7); n.stroke(); }
+}
+// ===== đồ hoạ phòng gacha mới =====
+const P2D = d => new Path2D(d);
+const hinhG = (d, to, vien, w = 3) => { const p = P2D(d); if (to) { g.fillStyle = to; g.fill(p); } if (vien) { g.strokeStyle = vien; g.lineWidth = w; g.stroke(p); } };
+const quangG = (x, y, r, m) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, m); q.addColorStop(1, "transparent"); g.fillStyle = q; g.fillRect(x-r, y-r, r*2, r*2); };
+function veBeGacha(x, y, vukhi) {
+  const vien = vukhi ? "#5ad1ff" : "#c77dff", d = Math.sin(t/22)*4;
+  g.save(); g.translate(x, y); bong(0, 30, 44);
+  hinhG("M-42 14H42L32 30H-32Z", "#241338", vien);
+  g.beginPath(); g.ellipse(0, 14, 42, 10, 0, 0, 7); g.fillStyle = "#3a2159"; g.fill(); g.strokeStyle = vien; g.stroke();
+  g.translate(0, -26+d); quangG(0, 0, 50, vukhi ? "#5ad1ff77" : "#c050ff99");
+  if (vukhi) {
+    for (const a of [-.73, .73]) { g.save(); g.rotate(a); hinhG("M-4 18V-34L0-43L4-34V18Z", "#dff6ff", "#27506e", 2); g.fillStyle = "#ffd166"; g.fillRect(-12, 18, 24, 5); g.fillStyle = "#6b3f1d"; g.fillRect(-3, 23, 6, 13); g.restore(); }
+    hinhG("M-16-12L0-17L16-12Q15 11 0 21Q-15 11-16-12Z", "#1d4f8c", "#ffd166");
+    hinhG("M0-9L3-2L11-1L5 4L7 11L0 7L-7 11L-5 4L-11-1L-3-2Z", "#ffd166");
+  } else {
+    g.beginPath(); g.arc(0, 2, 24, 0, 7); g.fillStyle = "#8a2be2"; g.fill(); g.strokeStyle = "#2c0a55"; g.lineWidth = 3; g.stroke();
+    for (const [u, v] of [[-11,-5],[10,-8],[0,11],[-15,12],[15,9]]) hinhG(`M${u} ${v}a5 5 0 1 1 5 5a3 3 0 1 1 -2-4`, null, "#f0d0ff", 2);
+    hinhG("M0-21C-1-35 8-39 15-35C8-33 5-29 6-21", "#3ddc6a", "#136b2e", 2);
+  }
+  g.restore(); chuVien(vukhi ? "Kho Vũ Khí" : "Lấy Power", x, y+48, 15, vukhi ? "#9ee6ff" : "#e4b8ff");
 }
 function veLucifer(x, y) {
+  const d = Math.sin(t/22)*3;
+  for (const u of [x-390, x+390]) {   // đuốc tím
+    g.fillStyle = "#4a3a20"; g.fillRect(u-5, y, 10, 55); quangG(u, y-8, 55, "#ff6ad577");
+    const c = 24+Math.sin(t/5+u)*5; hinhG(`M${u} ${y-c}q17 ${c*.6} 0 ${c}q-17 ${-c*.4} 0 ${-c}`, "#ff6ad5"); }
+  g.save(); g.translate(x, y+18);
+  quangG(0, -40, 120, "#b4204a66");
+  g.save(); g.scale(1, .42);   // vòng phép xoay
+  for (const [r, m] of [[105,"#ffd166"],[86,"#c77dff"]]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.strokeStyle = m; g.lineWidth = 4; g.stroke(); }
+  g.rotate(t/90); g.strokeStyle = "#c77dff99"; g.lineWidth = 2;
+  for (const a0 of [0, Math.PI/3]) { g.beginPath(); for (let i = 0; i < 4; i++) { const a = a0+i*2.0944; g.lineTo(Math.cos(a)*86, Math.sin(a)*86); } g.stroke(); }
+  g.restore();
+  g.translate(0, d-22);
+  for (const k of [-1, 1]) { g.save(); g.scale(k*(.62+Math.sin(t/25)*.02), .62); hinhG("M8 0C50-90 130-100 170-70C135-60 150-35 160-20C125-30 125-5 130 15C100-5 80 20 85 35C55 5 30 25 10 35Z", "#17081f", "#e0193f", 5); g.restore(); }
+  hinhG("M-17 44L-11-8H11L17 44Z", "#14091f", "#ffd166", 2); hinhG("M-7-7H7L0 16Z", "#fff");
+  tron(0, -21, 14, "#f3d2bd"); hinhG("M-14-22Q-12-40 3-36Q17-37 15-19Q6-32-14-22Z", "#eee9f8");
+  hinhG("M-11-31L-22-48L-5-36Z M11-31L22-48L5-36Z", "#e0193f");
+  g.beginPath(); g.ellipse(0, -52, 16, 5, 0, 0, 7); g.strokeStyle = "#ffd166"; g.lineWidth = 3; g.stroke();
+  tron(-5, -20, 2, "#e0193f"); tron(5, -20, 2, "#e0193f");
+  g.restore();
+  chuVien("Lucifer · Quay", x, y+78, 15, "#ffd166");
+}
+function veLuciferCu(x, y) {
   const d = Math.sin(t/22)*4;
   g.save(); g.globalCompositeOperation = "lighter"; dan_(sang("#b4204a", 110), x, y-25); g.restore();
   bong(x, y+24, 26);
@@ -1062,7 +1103,11 @@ const TH_HINH = {rua:"🐢", caothan:"🦊", panther:"🐆", primo:"🐲", bua:"
 // ===== HUY HIỆU NGỌC cho từng Power (vẽ bằng SVG) =====
 const HUY = {"fire": ["#ffb347", "#a3130a", "<path class=\"d\" d=\"M52 20C55 36 74 42 70 62C68 75 58 80 49 80C37 80 29 71 30 60C31 50 38 47 39 38C45 43 46 49 46 53C55 46 56 34 52 20Z\"/>"], "ice": ["#9ee8ff", "#0b4a8f", "<path class=\"n\" d=\"M50 22V78M26 36L74 64M74 36L26 64M43 26L50 33L57 26M43 74L50 67L57 74M27 46L36 43L34 33M73 54L64 57L66 67M27 54L36 57L34 67M73 46L64 43L66 33\"/>"], "light": ["#fff3a8", "#c98a00", "<circle class=\"d\" cx=\"50\" cy=\"50\" r=\"12\"/><path class=\"n\" d=\"M50 20V30M50 70V80M20 50H30M70 50H80M29 29L36 36M64 64L71 71M71 29L64 36M36 64L29 71\"/>"], "dark": ["#7a4fc0", "#0b0318", "<path class=\"d\" d=\"M62 23C45 24 32 36 32 51C32 66 45 78 60 77C66 77 71 75 74 72C57 72 47 63 47 50C47 37 53 28 62 23Z\"/><circle class=\"d\" cx=\"68\" cy=\"42\" r=\"4\"/>"], "magma": ["#ff8a2a", "#3d0a05", "<path class=\"d\" d=\"M24 76L41 45H59L76 76Z\"/><path class=\"n\" d=\"M44 36Q38 28 46 23M55 36Q52 27 62 22\"/><path d=\"M45 47L48 60L43 68M55 47L57 58\" stroke=\"#ff5a1a\" stroke-width=\"4\" fill=\"none\"/>"], "loi": ["#b9c8ff", "#2b2a9a", "<path class=\"d\" d=\"M57 18L30 55H47L41 82L70 43H52Z\"/>"], "loi3": ["#d6e4ff", "#1d3b8a", "<path class=\"d\" d=\"M28 28H72V48H28Z\"/><path class=\"n\" d=\"M50 48V80\"/><path d=\"M58 55L50 66H57L52 76\" stroke=\"#ffe14a\" stroke-width=\"4\" fill=\"none\"/>"], "huou": ["#e0a862", "#4a2408", "<path class=\"n\" d=\"M44 62C30 55 26 42 28 24M30 40L20 33M34 50L22 48M56 62C70 55 74 42 72 24M70 40L80 33M66 50L78 48\"/><path class=\"d\" d=\"M40 60H60L55 76Q50 82 45 76Z\"/>"], "bua": ["#ffd98a", "#8a3b12", "<path class=\"d\" d=\"M32 22H68V78L50 70L32 78Z\"/><path d=\"M42 33H58M50 33V60M41 44L59 52M59 40L41 60\" stroke=\"#c0141c\" stroke-width=\"4\" fill=\"none\"/>"], "spino": ["#a8e063", "#1f4d14", "<path class=\"d\" d=\"M22 66C24 38 36 24 50 24C64 24 76 38 78 66L68 55L64 66L57 50L50 64L43 50L36 66L32 55Z\"/><path class=\"n\" d=\"M22 74H78\"/>"], "rong": ["#ff7a7a", "#5c0716", "<path class=\"d\" d=\"M26 28L42 40Q50 34 60 38L76 22L70 46L80 58L66 60L62 74L50 68L38 74L36 58L24 52L34 44Z\"/><path d=\"M42 50L48 54M62 50L56 54\" stroke=\"#b00018\" stroke-width=\"4\"/>"], "tv": ["#ff6a8a", "#2a0418", "<path class=\"n\" d=\"M21 31Q50 40 79 31M28 46H72M35 36V80M65 36V80M50 38V46\"/>"], "vh": ["#b8a4ff", "#1b0f5c", "<path class=\"n\" d=\"M50 50C40 34 22 34 22 50S40 66 50 50S78 34 78 50S60 66 50 50Z\"/><circle class=\"d\" cx=\"50\" cy=\"24\" r=\"5\"/><circle class=\"d\" cx=\"50\" cy=\"76\" r=\"5\"/>"], "tw": ["#ffe08a", "#6b4300", "<circle class=\"n\" cx=\"50\" cy=\"54\" r=\"26\"/><path class=\"n\" d=\"M50 54V37M50 54L62 61M43 20H57M50 20V28\"/>"], "tusk": ["#ffc6e8", "#8a1a6a", "<path class=\"d\" d=\"M50 18L58 40L82 42L63 56L70 80L50 66L30 80L37 56L18 42L42 40Z\"/>"], "sm": ["#ffe9a0", "#1f6b4a", "<path class=\"d\" d=\"M48 50C40 26 16 24 20 43C22 54 36 55 46 53C30 56 24 72 35 76C43 78 47 66 48 56ZM52 50C60 26 84 24 80 43C78 54 64 55 54 53C70 56 76 72 65 76C57 78 53 66 52 56Z\"/><path class=\"n\" d=\"M50 40V68M48 39L42 27M52 39L58 27\"/>"], "d4": ["#8ad8ff", "#3a1270", "<path class=\"n\" d=\"M50 50C50 44 60 44 60 52C60 62 42 64 39 51C36 36 58 29 69 42C81 58 67 79 47 76C28 73 19 55 27 38C33 27 43 22 55 22\"/>"], "venom": ["#c8ff5a", "#3b1060", "<path class=\"d\" d=\"M42 22H58V30H55V42L72 70Q76 80 66 80H34Q24 80 28 70L45 42V30H42Z\"/><circle cx=\"44\" cy=\"68\" r=\"5\" fill=\"#6a1fa0\"/><circle cx=\"57\" cy=\"60\" r=\"4\" fill=\"#6a1fa0\"/>"], "panther": ["#c58cff", "#12061f", "<path class=\"d\" d=\"M26 22L42 36H58L74 22L73 54L62 70L50 78L38 70L27 54Z\"/><path d=\"M35 47L46 52L37 55ZM65 47L54 52L63 55Z\" fill=\"#7b22d8\"/><path d=\"M45 64H55L50 70Z\" fill=\"#12061f\"/>"], "quy": ["#ff7b5a", "#4d0505", "<path class=\"d\" d=\"M22 22Q26 40 38 40Q50 34 62 40Q74 40 78 22Q86 42 70 52Q70 76 50 80Q30 76 30 52Q14 42 22 22Z\"/><path d=\"M38 52L46 56M62 52L54 56M40 66Q50 72 60 66\" stroke=\"#8a0000\" stroke-width=\"4\" fill=\"none\"/>"], "hon": ["#a6fff0", "#0b4d5c", "<path class=\"d\" d=\"M50 20C36 20 30 32 30 46V78L38 72L44 79L50 72L56 79L62 72L70 78V46C70 32 64 20 50 20Z\"/><circle cx=\"42\" cy=\"44\" r=\"5\" fill=\"#0b4d5c\"/><circle cx=\"58\" cy=\"44\" r=\"5\" fill=\"#0b4d5c\"/>"], "galaxy": ["#9a8cff", "#0a0830", "<ellipse class=\"n\" cx=\"50\" cy=\"50\" rx=\"32\" ry=\"12\" transform=\"rotate(-25 50 50)\"/><circle class=\"d\" cx=\"50\" cy=\"50\" r=\"11\"/><circle class=\"d\" cx=\"30\" cy=\"28\" r=\"3\"/><circle class=\"d\" cx=\"72\" cy=\"74\" r=\"3\"/>"], "rua": ["#7ee0a0", "#0d4a38", "<path class=\"d\" d=\"M50 24L70 36V62L50 76L30 62V36Z\"/><path d=\"M50 36L60 43V57L50 64L40 57V43ZM50 24V36M70 36L60 43M70 62L60 57M50 76V64M30 62L40 57M30 36L40 43\" stroke=\"#0d6a48\" stroke-width=\"3\" fill=\"none\"/>"], "caothan": ["#ffb46a", "#8a2408", "<path class=\"d\" d=\"M22 22L40 38H60L78 22L74 52L50 80L26 52Z\"/><path d=\"M36 50L45 54M64 50L55 54M46 70H54\" stroke=\"#8a2408\" stroke-width=\"4\"/>"], "primo": ["#ffd27a", "#7a1a05", "<path class=\"d\" d=\"M24 70C22 40 42 20 76 22C60 30 66 38 78 40C70 44 68 50 76 58C60 54 58 64 64 78C50 66 38 66 24 70Z\"/><circle cx=\"50\" cy=\"40\" r=\"4\" fill=\"#7a1a05\"/>"], "seraph": ["#fff6d0", "#b07a10", "<path class=\"d\" d=\"M48 40C38 22 22 24 16 30C24 32 26 38 20 42C28 42 30 48 26 54C38 58 47 52 48 46ZM52 40C62 22 78 24 84 30C76 32 74 38 80 42C72 42 70 48 74 54C62 58 53 52 52 46Z\"/><ellipse class=\"n\" cx=\"50\" cy=\"24\" rx=\"12\" ry=\"4\"/><path class=\"n\" d=\"M50 42V78\"/>"]};
 let soHuy = 0;
+const ICON_MOI = {"magma": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#a83008\" stroke=\"#ffd166\" stroke-width=\"6\"/><circle cx=\"-22\" cy=\"-46\" r=\"17\" fill=\"#55403c\" stroke=\"none\" stroke-width=\"3\"/><circle cx=\"6\" cy=\"-58\" r=\"22\" fill=\"#6a524c\" stroke=\"none\" stroke-width=\"3\"/><circle cx=\"30\" cy=\"-42\" r=\"15\" fill=\"#55403c\" stroke=\"none\" stroke-width=\"3\"/><path d=\"M-68 58L-22-18H22L68 58Z\" fill=\"#3a1c12\" stroke=\"#160804\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M-22-18H22L14 0L8-8L6 34L-3-2L-10 16L-14-6Z\" fill=\"#ff7a12\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M-14-18L-26-44L-6-30L0-54L8-30L28-42L14-18Z\" fill=\"#ffb020\" stroke=\"#c43a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"-46\" cy=\"-14\" r=\"6\" fill=\"#ff7a12\" stroke=\"none\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"-8\" r=\"5\" fill=\"#ffb020\" stroke=\"none\" stroke-width=\"3\"/></svg>", "loi": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#2a3fae\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-52-18C-70-40-40-58-26-46C-20-72 24-72 30-46C52-58 72-32 52-18Z\" fill=\"#8fa0d8\" stroke=\"#20306a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M4-30L-30 22H-6L-18 68L34 2H8L28-30Z\" fill=\"#ffe93a\" stroke=\"#a86a00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>", "fire": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#b81e04\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M2-70C12-38 52-26 48 16C46 50 22 62 0 62C-28 62-50 44-48 12C-46-10-32-20-28-38C-18-28-18-18-14-12C0-26 6-46 2-70Z\" fill=\"#ff3c0a\" stroke=\"#6a0c00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M4-28C14-4 34 6 30 28C26 48 12 56 0 56C-20 56-30 40-26 22C-22 8-12 4-10-6C-2 4 0 10 2 14C12 4 10-12 4-28Z\" fill=\"#ffa014\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M2 14C12 28 18 34 12 44C6 54-10 54-14 42C-16 32-4 28 2 14Z\" fill=\"#fff2a0\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>", "dark": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#4a1a8a\" stroke=\"#ffd166\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"0\" r=\"62\" fill=\"#2a0a52\" stroke=\"none\" stroke-width=\"3\"/><g transform=\"rotate(0)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(60)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(120)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(180)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(240)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(300)\"><path d=\"M0-18C34-34 58-10 64 22C44-2 26-6 14 10Z\" fill=\"#9b4dff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><circle cx=\"0\" cy=\"0\" r=\"26\" fill=\"#000\" stroke=\"#e0c0ff\" stroke-width=\"4\"/></svg>", "ice": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#0d6fb0\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-58 56L-46 6L-30 26L-20-34L0 4L10-66L30-6L42-28L58 56Z\" fill=\"#9fe8ff\" stroke=\"#0a4a80\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M10-66L12 56H-6L0 4Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M-20-34L-18 56H-34L-30 26Z M42-28L46 56H30L30-6Z\" fill=\"#e6fbff\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M-57 -40H-39M-48 -49V-31\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M35 -54H53M44 -63V-45\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>", "light": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#d08a00\" stroke=\"#ffd166\" stroke-width=\"6\"/><g transform=\"rotate(0)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(45)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(90)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(135)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(180)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(225)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(270)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"rotate(315)\"><path d=\"M-7-36L0-72L7-36Z\" fill=\"#fff6a0\" stroke=\"#b87800\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><circle cx=\"0\" cy=\"0\" r=\"32\" fill=\"#ffd814\" stroke=\"#b87800\" stroke-width=\"4\"/><circle cx=\"0\" cy=\"0\" r=\"17\" fill=\"#fff\" stroke=\"none\" stroke-width=\"3\"/></svg>", "huou": "<svg viewBox=\"-96 -96 192 192\" style=\"width:100%;height:100%\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#7a5a2a\" stroke=\"#ffd166\" stroke-width=\"6\"/><g transform=\"scale(1 1)\"><path d=\"M14-22C30-34 62-22 74-58C62-52 60-56 58-66C54-50 46-46 40-48C42-58 38-66 32-72C34-56 26-40 10-34Z\" fill=\"#f2d9a6\" stroke=\"#4a2c0c\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22-6L50-16L34 8Z\" fill=\"#8a5424\" stroke=\"#3a2008\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"scale(-1 1)\"><path d=\"M14-22C30-34 62-22 74-58C62-52 60-56 58-66C54-50 46-46 40-48C42-58 38-66 32-72C34-56 26-40 10-34Z\" fill=\"#f2d9a6\" stroke=\"#4a2c0c\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22-6L50-16L34 8Z\" fill=\"#8a5424\" stroke=\"#3a2008\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><path d=\"M-26-22Q0-38 26-22L15 40Q0 58-15 40Z\" fill=\"#a8672c\" stroke=\"#3a2008\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M-14 28Q0 18 14 28L9 45Q0 54-9 45Z\" fill=\"#e8c48e\" stroke=\"none\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"0\" cy=\"30\" r=\"7\" fill=\"#2a1505\" stroke=\"none\" stroke-width=\"3\"/><circle cx=\"-13\" cy=\"-2\" r=\"5\" fill=\"#140a02\" stroke=\"none\" stroke-width=\"3\"/><circle cx=\"13\" cy=\"-2\" r=\"5\" fill=\"#140a02\" stroke=\"none\" stroke-width=\"3\"/></svg>"};
+// icon Power vẽ tay đợt 2
+Object.assign(ICON_MOI, {"venom": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#3d1a5c\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M0 -70C48 -70 70 -34 64 8C60 46 32 72 0 74C-32 72 -60 46 -64 8C-70 -34 -48 -70 0 -70Z\" fill=\"#14101c\" stroke=\"#000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 -12C20 -44 46 -52 58 -40C56 -16 36 0 8 -12Z\" fill=\"#fff\" stroke=\"#6a3a9a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M8 -12C20 -44 46 -52 58 -40C56 -16 36 0 8 -12Z\" fill=\"#fff\" stroke=\"#6a3a9a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-46 14Q0 40 46 14Q38 62 0 66Q-38 62 -46 14Z\" fill=\"#5a0a1e\" stroke=\"#000\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-44 16L-34 34L-27 23L-17 41L-8 28L0 43L8 28L17 41L27 23L34 34L44 16Q0 38 -44 16Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-6 46C-14 68 6 88 26 80C12 78 12 66 16 50Z\" fill=\"#ff4d7a\" stroke=\"#8a0f30\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"-52\" cy=\"56\" r=\"6\" fill=\"#8dff4a\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"56\" cy=\"50\" r=\"4\" fill=\"#8dff4a\" stroke=\"none\" stroke-width=\"0\"/></svg>", "rong": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#7a1020\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M26 -34C40 -62 62 -70 74 -68C64 -58 60 -44 52 -22Z\" fill=\"#f4d9a0\" stroke=\"#5a3a10\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M26 -34C40 -62 62 -70 74 -68C64 -58 60 -44 52 -22Z\" fill=\"#f4d9a0\" stroke=\"#5a3a10\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-52 -20C-40 -48 40 -48 52 -20L44 18L30 30L24 66Q0 80 -24 66L-30 30L-44 18Z\" fill=\"#d0342c\" stroke=\"#3a0508\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-24 -50L-28 -76L-12 -62L0 -82L12 -62L28 -76L24 -50Z\" fill=\"#ffd34d\" stroke=\"#7a4b00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M10 -14L38 -24L32 -4L14 -2Z\" fill=\"#ffe84a\" stroke=\"#3a0508\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M24 -18L28 -18L26 -5Z\" fill=\"#1a0000\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M10 -14L38 -24L32 -4L14 -2Z\" fill=\"#ffe84a\" stroke=\"#3a0508\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M24 -18L28 -18L26 -5Z\" fill=\"#1a0000\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-22 28Q0 18 22 28L18 58Q0 68 -18 58Z\" fill=\"#f28b3c\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"9\" cy=\"34\" r=\"4\" fill=\"#3a0508\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M8 54L16 54L12 68Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><circle cx=\"9\" cy=\"34\" r=\"4\" fill=\"#3a0508\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M8 54L16 54L12 68Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-12 -36L0 -22L12 -36L0 -42Z\" fill=\"#ff7a59\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "spino": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#2f5a1c\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-76 22C-70 -26 -48 -62 -20 -66L-10 -44L4 -68L10 -40Z\" fill=\"#f28b2c\" stroke=\"#5a2a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-66 74L-56 10C-46 -40 -8 -52 20 -46L70 -28Q82 -12 70 -2L10 2L4 14L62 20Q62 40 40 44L2 46L-8 76Z\" fill=\"#6fae3a\" stroke=\"#17300a\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M6 2L68 -2L62 20L4 14Z\" fill=\"#5a0a14\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M14 2L20 14L26 1L34 12L40 0L48 11L54 -1L60 9L68 -2Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M18 15L24 6L30 16L40 8L46 18L54 11L58 20Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"4\" cy=\"-24\" r=\"9\" fill=\"#ffe84a\" stroke=\"#17300a\" stroke-width=\"3\"/><path d=\"M4 -31L6 -24L4 -17L2 -24Z\" fill=\"#111\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"60\" cy=\"-20\" r=\"3.5\" fill=\"#17300a\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M-14 -40Q4 -44 18 -32\" fill=\"none\" stroke=\"#17300a\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"-34\" cy=\"20\" rx=\"7\" ry=\"5\" fill=\"#4e8526\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 -34 20)\"/><ellipse cx=\"-22\" cy=\"40\" rx=\"6\" ry=\"4\" fill=\"#4e8526\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 -22 40)\"/><ellipse cx=\"-42\" cy=\"46\" rx=\"5\" ry=\"4\" fill=\"#4e8526\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 -42 46)\"/></svg>", "quy": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#1d5f8a\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M28 -34C56 -44 66 -62 62 -80C82 -62 80 -30 50 -12Z\" fill=\"#bfefff\" stroke=\"#0b3a63\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M28 -34C56 -44 66 -62 62 -80C82 -62 80 -30 50 -12Z\" fill=\"#bfefff\" stroke=\"#0b3a63\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M0 -54C40 -54 56 -24 52 8L66 30L46 32L52 56L30 50L26 72L10 62L0 78L-10 62L-26 72L-30 50L-52 56L-46 32L-66 30L-52 8C-56 -24 -40 -54 0 -54Z\" fill=\"#f2fbff\" stroke=\"#0b3a63\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"0\" cy=\"2\" rx=\"34\" ry=\"36\" fill=\"#8fd0f0\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 0 2)\"/><path d=\"M6 -8L30 -20L26 2L12 4Z\" fill=\"#0b2240\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"19\" cy=\"-6\" r=\"4\" fill=\"#5ef4ff\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"scale(-1 1)\"><path d=\"M6 -8L30 -20L26 2L12 4Z\" fill=\"#0b2240\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"19\" cy=\"-6\" r=\"4\" fill=\"#5ef4ff\" stroke=\"none\" stroke-width=\"0\"/></g><path d=\"M-24 18Q0 14 24 18Q14 42 0 42Q-14 42 -24 18Z\" fill=\"#0b2240\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 18L18 18L13 32Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M8 18L18 18L13 32Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-58 -55Q-58 -44 -47 -44Q-58 -44 -58 -33Q-58 -44 -69 -44Q-58 -44 -58 -55Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M56 40Q56 48 64 48Q56 48 56 56Q56 48 48 48Q56 48 56 40Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "d4": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#1c1a5e\" stroke=\"#ffd166\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"0\" r=\"66\" fill=\"#2d3aa8\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"rotate(0.0)\"><path d=\"M0 -66C36 -62 54 -30 40 -6C36 -30 20 -44 -8 -44Z\" fill=\"#5fd7ff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(120.0)\"><path d=\"M0 -66C36 -62 54 -30 40 -6C36 -30 20 -44 -8 -44Z\" fill=\"#5fd7ff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(240.0)\"><path d=\"M0 -66C36 -62 54 -30 40 -6C36 -30 20 -44 -8 -44Z\" fill=\"#5fd7ff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-36 -20L6 -36L36 -16L-6 0Z\" fill=\"#c9a8ff\" stroke=\"#fff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-36 -20L-6 0L-6 42L-36 20Z\" fill=\"#7a4fd6\" stroke=\"#fff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-6 0L36 -16L36 24L-6 42Z\" fill=\"#a47bff\" stroke=\"#fff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-54 34Q-54 44 -44 44Q-54 44 -54 54Q-54 44 -64 44Q-54 44 -54 34Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M52 26Q52 40 66 40Q52 40 52 54Q52 40 38 40Q52 40 52 26Z\" fill=\"#ffe066\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M44 -60Q44 -52 52 -52Q44 -52 44 -44Q44 -52 36 -52Q44 -52 44 -60Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "loi3": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#24306e\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-70 -6L-44 8L-56 14L-30 42L-40 18L-26 16Z\" fill=\"#ffe23a\" stroke=\"#a86a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M68 -2L44 16L56 20L36 52L42 26L28 24Z\" fill=\"#ffe23a\" stroke=\"#a86a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"rotate(35)\"><path d=\"M-9 -8H9V68H-9Z\" fill=\"#8a5a2c\" stroke=\"#2a1602\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-9 20L9 30M-9 36L9 46M-9 52L9 62\" fill=\"none\" stroke=\"#e0a85a\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"0\" cy=\"72\" r=\"11\" fill=\"#ffd166\" stroke=\"#6a4200\" stroke-width=\"3\"/><path d=\"M-46 -62H46L54 -50V-18L46 -6H-46L-54 -18V-50Z\" fill=\"#b9c6d8\" stroke=\"#1c2436\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-46 -62H46L54 -50H-54Z\" fill=\"#e8f0fa\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-34 -50V-6M34 -50V-6\" fill=\"none\" stroke=\"#6d7c96\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M6 -48L-10 -28H2L-6 -10L16 -34H3Z\" fill=\"#ffe23a\" stroke=\"#a86a00\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g></svg>", "tusk": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#8a2266\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-54 54C-78 0 -40 -62 24 -62C64 -60 78 -22 58 6C40 28 6 20 8 -6C10 -22 30 -26 36 -14C38 -32 16 -40 -2 -28C-30 -8 -24 38 6 66C-16 72 -40 68 -54 54Z\" fill=\"#ffe9f4\" stroke=\"#4a0a34\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-42 42C-56 4 -32 -40 16 -46\" fill=\"none\" stroke=\"#ff8fcf\" stroke-width=\"8\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M38 22L47 42L69 44L52 58L58 78L38 67L18 78L24 58L7 44L29 42Z\" fill=\"#ffd23a\" stroke=\"#8a5200\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-50 -59Q-50 -46 -37 -46Q-50 -46 -50 -33Q-50 -46 -63 -46Q-50 -46 -50 -59Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M60 -58Q60 -50 68 -50Q60 -50 60 -42Q60 -50 52 -50Q60 -50 60 -58Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "tw": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#5a3a08\" stroke=\"#ffd166\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"0\" r=\"66\" fill=\"none\" stroke=\"#c99a2e\" stroke-width=\"5\"/><g transform=\"rotate(0.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(30.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(60.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(90.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(120.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(150.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(180.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(210.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(240.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(270.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(300.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(330.0)\"><path d=\"M0 -74V-62\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-36 -52H36C36 -22 10 -12 10 0C10 12 36 22 36 52H-36C-36 22 -10 12 -10 0C-10 -12 -36 -22 -36 -52Z\" fill=\"#d8f4ff\" stroke=\"#3a2400\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-26 -34H26C20 -18 4 -12 0 0C-4 -12 -20 -18 -26 -34Z\" fill=\"#ffb627\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 0V34\" fill=\"none\" stroke=\"#ffb627\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-31 50Q0 14 31 50Z\" fill=\"#ff8a1e\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M32 -62H46V-50H32Z\" fill=\"#ffd166\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M32 -62H46V-50H32Z\" fill=\"#ffd166\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-44 -64H44V-50H-44ZM-44 50H44V64H-44Z\" fill=\"#a8701e\" stroke=\"#3a2400\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"-54\" cy=\"6\" rx=\"11\" ry=\"14\" fill=\"#7fe6ff\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 -54 6)\"/><ellipse cx=\"54\" cy=\"6\" rx=\"11\" ry=\"14\" fill=\"#ff8fd0\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 54 6)\"/><circle cx=\"0\" cy=\"0\" r=\"0\" fill=\"none\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"scale(-1 1)\"><circle cx=\"0\" cy=\"0\" r=\"0\" fill=\"none\" stroke=\"none\" stroke-width=\"0\"/></g></svg>", "vh": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#160f45\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M0 22C-22 -12 -64 -8 -64 22C-64 52 -22 56 0 22C22 -12 64 -8 64 22C64 52 22 56 0 22Z\" fill=\"none\" stroke=\"#8f7bff\" stroke-width=\"22\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 22C-22 -12 -64 -8 -64 22C-64 52 -22 56 0 22C22 -12 64 -8 64 22C64 52 22 56 0 22Z\" fill=\"none\" stroke=\"#fff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"-36\" cy=\"-38\" r=\"20\" fill=\"#2f8bff\" stroke=\"#bfe4ff\" stroke-width=\"5\"/><circle cx=\"36\" cy=\"-38\" r=\"20\" fill=\"#ff3b4e\" stroke=\"#ffd0d4\" stroke-width=\"5\"/><path d=\"M-20 -40Q0 -26 20 -40\" fill=\"none\" stroke=\"#d9b8ff\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"0\" cy=\"-56\" r=\"13\" fill=\"#b15cff\" stroke=\"#f0dcff\" stroke-width=\"4\"/><path d=\"M0 52Q0 64 12 64Q0 64 0 76Q0 64 -12 64Q0 64 0 52Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-62 -14Q-62 -6 -54 -6Q-62 -6 -62 2Q-62 -6 -70 -6Q-62 -6 -62 -14Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M62 -14Q62 -6 70 -6Q62 -6 62 2Q62 -6 54 -6Q62 -6 62 -14Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "tv": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#5c0d18\" stroke=\"#ffd166\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"-10\" r=\"46\" fill=\"#1c0306\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M-56 72Q0 52 56 72Z\" fill=\"#2a050a\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-40 -30H-24V66H-40ZM24 -30H40V66H24Z\" fill=\"#d8402c\" stroke=\"#2a0000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-52 -8H52V6H-52Z\" fill=\"#d8402c\" stroke=\"#2a0000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-70 -50Q0 -30 70 -50L64 -28Q0 -14 -64 -28Z\" fill=\"#e8503a\" stroke=\"#2a0000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-70 -50Q0 -30 70 -50L72 -58Q0 -42 -72 -58Z\" fill=\"#1a0a0a\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-66 54Q-8 12 70 -62Q10 24 -66 54Z\" fill=\"#fff\" stroke=\"#ff4d4d\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-58 -6Q6 24 62 58Q-2 36 -58 -6Z\" fill=\"#fff\" stroke=\"#ff4d4d\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "sm": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#1f6a45\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M4 -14C18 -62 60 -70 72 -52C80 -28 56 -2 4 4Z\" fill=\"#ffd23a\" stroke=\"#7a4b00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M4 8C40 2 66 20 58 44C50 68 18 60 4 20Z\" fill=\"#ffab2e\" stroke=\"#7a4b00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"46\" cy=\"-38\" r=\"12\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"36\" cy=\"34\" r=\"8\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M8 -10L40 -34M8 10L32 32\" fill=\"none\" stroke=\"#a86a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M3 -38Q8 -62 24 -66\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"25\" cy=\"-66\" r=\"5\" fill=\"#ffe9a0\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"scale(-1 1)\"><path d=\"M4 -14C18 -62 60 -70 72 -52C80 -28 56 -2 4 4Z\" fill=\"#ffd23a\" stroke=\"#7a4b00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M4 8C40 2 66 20 58 44C50 68 18 60 4 20Z\" fill=\"#ffab2e\" stroke=\"#7a4b00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"46\" cy=\"-38\" r=\"12\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"36\" cy=\"34\" r=\"8\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M8 -10L40 -34M8 10L32 32\" fill=\"none\" stroke=\"#a86a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M3 -38Q8 -62 24 -66\" fill=\"none\" stroke=\"#ffe9a0\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"25\" cy=\"-66\" r=\"5\" fill=\"#ffe9a0\" stroke=\"none\" stroke-width=\"0\"/></g><ellipse cx=\"0\" cy=\"8\" rx=\"8\" ry=\"34\" fill=\"#5a3a08\" stroke=\"#ffe9a0\" stroke-width=\"2\" transform=\"rotate(0 0 8)\"/><circle cx=\"0\" cy=\"-32\" r=\"10\" fill=\"#5a3a08\" stroke=\"#ffe9a0\" stroke-width=\"2\"/><path d=\"M-52 62Q-36 40 -18 58Q-34 76 -52 62Z\" fill=\"#6fdc6a\" stroke=\"#14502a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M54 51Q54 62 65 62Q54 62 54 73Q54 62 43 62Q54 62 54 51Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -78Q0 -70 8 -70Q0 -70 0 -62Q0 -70 -8 -70Q0 -70 0 -78Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "hon": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#0f4e58\" stroke=\"#ffd166\" stroke-width=\"6\"/><ellipse cx=\"-52\" cy=\"34\" rx=\"13\" ry=\"18\" fill=\"#3fc9c0\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(-20 -52 34)\"/><ellipse cx=\"54\" cy=\"-32\" rx=\"11\" ry=\"16\" fill=\"#3fc9c0\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(20 54 -32)\"/><circle cx=\"0\" cy=\"0\" r=\"0\" fill=\"none\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"scale(-1 1)\"><circle cx=\"0\" cy=\"0\" r=\"0\" fill=\"none\" stroke=\"none\" stroke-width=\"0\"/></g><path d=\"M0 -66C34 -66 48 -38 46 -6C44 24 58 40 66 44C48 50 40 42 38 36C40 54 30 66 18 72C20 60 14 54 6 52C6 66 -8 76 -26 74C-14 66 -16 58 -20 52C-34 54 -46 42 -46 20L-46 -14C-46 -46 -30 -66 0 -66Z\" fill=\"#bffcf3\" stroke=\"#0a6a6e\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"-17\" cy=\"-20\" rx=\"10\" ry=\"15\" fill=\"#06343c\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 -17 -20)\"/><ellipse cx=\"19\" cy=\"-20\" rx=\"10\" ry=\"15\" fill=\"#06343c\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 19 -20)\"/><circle cx=\"-15\" cy=\"-24\" r=\"3.5\" fill=\"#5ef4ff\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"21\" cy=\"-24\" r=\"3.5\" fill=\"#5ef4ff\" stroke=\"none\" stroke-width=\"0\"/><ellipse cx=\"2\" cy=\"12\" rx=\"11\" ry=\"16\" fill=\"#06343c\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 2 12)\"/><circle cx=\"-52\" cy=\"30\" r=\"3\" fill=\"#06343c\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"54\" cy=\"-36\" r=\"3\" fill=\"#06343c\" stroke=\"none\" stroke-width=\"0\"/></svg>", "galaxy": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#140c3a\" stroke=\"#ffd166\" stroke-width=\"6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"76\" ry=\"28\" fill=\"none\" stroke=\"#6a4fd0\" stroke-width=\"9\" transform=\"rotate(-22 0 0)\"/><g transform=\"rotate(0.0)\"><path d=\"M0 -20C30 -34 54 -10 52 22C40 -2 24 -10 8 -6Z\" fill=\"#d98cff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(180.0)\"><path d=\"M0 -20C30 -34 54 -10 52 22C40 -2 24 -10 8 -6Z\" fill=\"#d98cff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><circle cx=\"0\" cy=\"0\" r=\"30\" fill=\"#7b4dff\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"0\" cy=\"0\" r=\"19\" fill=\"#ffb0f0\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"0\" cy=\"0\" r=\"9\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M-71 28C-40 44 40 14 71 -28\" fill=\"none\" stroke=\"#a48cff\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"-48\" cy=\"-40\" r=\"11\" fill=\"#ff9a3c\" stroke=\"#ffd9a8\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"46\" r=\"8\" fill=\"#4cc8ff\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M34 -64Q34 -52 46 -52Q34 -52 34 -40Q34 -52 22 -52Q34 -52 34 -64Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-36 41Q-36 50 -27 50Q-36 50 -36 59Q-36 50 -45 50Q-36 50 -36 41Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"-64\" cy=\"4\" r=\"3\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\"/><circle cx=\"62\" cy=\"16\" r=\"3\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\"/></svg>", "bua": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#7a3a12\" stroke=\"#ffd166\" stroke-width=\"6\"/><g transform=\"rotate(-8)\"><path d=\"M-34 -70H34V62L22 72L10 62L0 72L-12 62L-22 72L-34 62Z\" fill=\"#ffe08a\" stroke=\"#7a4b00\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-25 -60H25V52H-25Z\" fill=\"none\" stroke=\"#d03020\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"0\" cy=\"-42\" r=\"10\" fill=\"none\" stroke=\"#b01818\" stroke-width=\"5\"/><path d=\"M-18 -22H18M0 -30V42M-16 -4Q16 -12 14 6Q-16 8 -14 22Q16 16 16 32M-14 44L0 32L14 44\" fill=\"none\" stroke=\"#b01818\" stroke-width=\"6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-62 46C-76 22 -58 16 -56 0C-42 20 -40 38 -62 46Z\" fill=\"#ff7a1e\" stroke=\"#ffd23a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M60 -2C46 -22 62 -30 62 -48C78 -28 80 -10 60 -2Z\" fill=\"#ff7a1e\" stroke=\"#ffd23a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "rua": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#0e5a4a\" stroke=\"#ffd166\" stroke-width=\"6\"/><ellipse cx=\"44\" cy=\"-30\" rx=\"20\" ry=\"11\" fill=\"#7ed67a\" stroke=\"#0a3a20\" stroke-width=\"4\" transform=\"rotate(-35 44 -30)\"/><ellipse cx=\"42\" cy=\"44\" rx=\"19\" ry=\"11\" fill=\"#7ed67a\" stroke=\"#0a3a20\" stroke-width=\"4\" transform=\"rotate(35 42 44)\"/><g transform=\"scale(-1 1)\"><ellipse cx=\"44\" cy=\"-30\" rx=\"20\" ry=\"11\" fill=\"#7ed67a\" stroke=\"#0a3a20\" stroke-width=\"4\" transform=\"rotate(-35 44 -30)\"/><ellipse cx=\"42\" cy=\"44\" rx=\"19\" ry=\"11\" fill=\"#7ed67a\" stroke=\"#0a3a20\" stroke-width=\"4\" transform=\"rotate(35 42 44)\"/></g><path d=\"M-6 50L0 76L6 50Z\" fill=\"#7ed67a\" stroke=\"#0a3a20\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"0\" cy=\"-56\" rx=\"18\" ry=\"20\" fill=\"#8fe08a\" stroke=\"#0a3a20\" stroke-width=\"4\" transform=\"rotate(0 0 -56)\"/><circle cx=\"8\" cy=\"-60\" r=\"4.5\" fill=\"#06220f\" stroke=\"none\" stroke-width=\"0\"/><g transform=\"scale(-1 1)\"><circle cx=\"8\" cy=\"-60\" r=\"4.5\" fill=\"#06220f\" stroke=\"none\" stroke-width=\"0\"/></g><ellipse cx=\"0\" cy=\"8\" rx=\"46\" ry=\"52\" fill=\"#2f9e5a\" stroke=\"#06321c\" stroke-width=\"5\" transform=\"rotate(0 0 8)\"/><path d=\"M0 -22L24 -6V24L0 40L-24 24V-6Z\" fill=\"#ffd166\" stroke=\"#06321c\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -22V-43M24 -6L43 -16M24 24L41 36M0 40V59M-24 24L-41 36M-24 -6L-43 -16\" fill=\"none\" stroke=\"#06321c\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -8L12 1V17L0 25L-12 17V1Z\" fill=\"#fff0b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "primo": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#3a1206\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M-78 30C-60 14 -74 -8 -54 -22C-56 -2 -40 0 -42 -24C-18 2 -28 46 -48 70Z\" fill=\"#ff7a1e\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M-48 72C-46 34 -40 4 -22 -18L-56 -68L-6 -40L-2 -76L18 -38C40 -34 66 -14 74 0L62 12L30 12L20 22L58 34Q52 52 30 50L6 44C-2 52 -4 62 -2 74Z\" fill=\"#e8a23a\" stroke=\"#4a1a00\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M30 12L62 12L58 34L20 22Z\" fill=\"#5a0a00\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M34 12L39 24L45 12L51 22L57 12Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M28 25L34 18L40 29L48 25L52 33Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 -18L34 -12L22 -2L10 -6Z\" fill=\"#5ef4ff\" stroke=\"#06324a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><circle cx=\"62\" cy=\"0\" r=\"3.5\" fill=\"#4a1a00\" stroke=\"none\" stroke-width=\"0\"/><path d=\"M-16 4Q-4 14 -14 24M-26 24Q-14 34 -26 44M-30 46Q-18 56 -30 66\" fill=\"none\" stroke=\"#a8641a\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M60 44C76 44 80 56 72 66C72 56 64 56 56 62C58 54 56 48 60 44Z\" fill=\"#5ef4ff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "panther": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#3c1a66\" stroke=\"#ffd166\" stroke-width=\"6\"/><path d=\"M22 -40L54 -72L58 -18Z\" fill=\"#17131f\" stroke=\"#8a5cff\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M34 -40L49 -57L51 -30Z\" fill=\"#6a3aa8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M22 -40L54 -72L58 -18Z\" fill=\"#17131f\" stroke=\"#8a5cff\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M34 -40L49 -57L51 -30Z\" fill=\"#6a3aa8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M0 -50C34 -50 58 -28 58 2L66 22L46 28C38 54 20 72 0 72C-20 72 -38 54 -46 28L-66 22L-58 2C-58 -28 -34 -50 0 -50Z\" fill=\"#1d1828\" stroke=\"#8a5cff\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 -10C20 -26 38 -26 46 -18C40 -2 22 2 8 -10Z\" fill=\"#ffe23a\" stroke=\"#000\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"27\" cy=\"-12\" rx=\"3\" ry=\"9\" fill=\"#111\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 27 -12)\"/><g transform=\"scale(-1 1)\"><path d=\"M8 -10C20 -26 38 -26 46 -18C40 -2 22 2 8 -10Z\" fill=\"#ffe23a\" stroke=\"#000\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><ellipse cx=\"27\" cy=\"-12\" rx=\"3\" ry=\"9\" fill=\"#111\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 27 -12)\"/></g><ellipse cx=\"0\" cy=\"36\" rx=\"24\" ry=\"20\" fill=\"#342c48\" stroke=\"none\" stroke-width=\"0\" transform=\"rotate(0 0 36)\"/><path d=\"M-11 22H11L0 35Z\" fill=\"#ff6aa8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 35V46M0 46Q-12 56 -20 46M0 46Q12 56 20 46\" fill=\"none\" stroke=\"#000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M14 50L20 64L25 49Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M26 30L62 34M25 38L56 50\" fill=\"none\" stroke=\"#cbb8ff\" stroke-width=\"2.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M14 50L20 64L25 49Z\" fill=\"#fff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M26 30L62 34M25 38L56 50\" fill=\"none\" stroke=\"#cbb8ff\" stroke-width=\"2.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M0 -44L6 -30L0 -18L-6 -30Z\" fill=\"#b47bff\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "caothan": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#8a0f24\" stroke=\"#ffd166\" stroke-width=\"6\"/><g transform=\"scale(.86)\"><g transform=\"translate(0 26) rotate(-112)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(112)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(-84)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(84)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(-56)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(56)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(-28)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(28)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(0 26) rotate(0)\"><path d=\"M0 0C-22 -22 -20 -62 0 -96C20 -62 22 -22 0 0Z\" fill=\"#ff7a22\" stroke=\"#7a1a00\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -96C9 -80 13 -68 13 -60L6 -66L0 -56L-6 -66L-13 -60C-13 -68 -9 -80 0 -96Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g></g><path d=\"M14 -18L42 -48L46 2Z\" fill=\"#ff8f2e\" stroke=\"#5a1000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M24 -16L37 -32L39 -4Z\" fill=\"#5a1000\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M14 -18L42 -48L46 2Z\" fill=\"#ff8f2e\" stroke=\"#5a1000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M24 -16L37 -32L39 -4Z\" fill=\"#5a1000\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M0 -20C22 -20 40 -6 44 12L56 28L32 34L0 70L-32 34L-56 28L-44 12C-40 -6 -22 -20 0 -20Z\" fill=\"#ff8f2e\" stroke=\"#5a1000\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M56 28L32 34L0 70L8 38L26 22Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 12L32 4L24 20Z\" fill=\"#ffe23a\" stroke=\"#5a1000\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"scale(-1 1)\"><path d=\"M56 28L32 34L0 70L8 38L26 22Z\" fill=\"#fff4d8\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M8 12L32 4L24 20Z\" fill=\"#ffe23a\" stroke=\"#5a1000\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M-7 58H7L0 68Z\" fill=\"#200\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -14L6 0L0 10L-6 0Z\" fill=\"#d0102a\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>", "seraph": "<svg class=\"huy\" viewBox=\"-96 -96 192 192\" aria-hidden=\"true\"><circle cx=\"0\" cy=\"0\" r=\"92\" fill=\"#2a4a9a\" stroke=\"#ffd166\" stroke-width=\"6\"/><g transform=\"rotate(0.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(30.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(60.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(90.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(120.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(150.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(180.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(210.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(240.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(270.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(300.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(330.0)\"><path d=\"M0 -80L5 -52L-5 -52Z\" fill=\"#fff3b0\" stroke=\"none\" stroke-width=\"0\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"rotate(34)\"><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(70) scale(.86)\"><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"scale(-1 1)\"><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"rotate(34)\"><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"rotate(70) scale(.86)\"><path d=\"M12 -8C34 -52 60 -62 82 -58C70 -50 74 -42 60 -36C68 -32 58 -22 46 -20C50 -12 34 -6 12 2Z\" fill=\"#fff\" stroke=\"#c99a2e\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g></g><ellipse cx=\"0\" cy=\"-54\" rx=\"24\" ry=\"8\" fill=\"none\" stroke=\"#ffd23a\" stroke-width=\"7\" transform=\"rotate(0 0 -54)\"/><circle cx=\"0\" cy=\"-26\" r=\"15\" fill=\"#ffe0c0\" stroke=\"#a86a00\" stroke-width=\"3\"/><path d=\"M-12 -12H12L24 62Q0 74 -24 62Z\" fill=\"#fff8e0\" stroke=\"#c99a2e\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 -2L9 14L0 34L-9 14Z\" fill=\"#4cc8ff\" stroke=\"#fff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></svg>"});
 function huyHieu(trai) {
+  if (ICON_MOI[trai]) return ICON_MOI[trai];
   const [sang, toi, hinh] = HUY[trai] || ["#ff8fa0", "#6a0f2a", '<path class="d" d="M50 36C30 24 20 46 30 64C38 80 46 74 50 74C54 74 62 80 70 64C80 46 70 24 50 36Z"/><path class="n" d="M50 36Q50 24 60 20"/>'];
   const id = "hh" + (++soHuy);
   return `<svg class="huy" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="${id}" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${sang}"/><stop offset="1" stop-color="${toi}"/></radialGradient><linearGradient id="${id}v" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c0"/><stop offset=".45" stop-color="#d89b2a"/><stop offset=".7" stop-color="#7a4b0c"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs>
@@ -1569,6 +1614,11 @@ const BAC_MANH = {rong:"SS", caothan:"S", tv:"S", spino:"A", hon:"A", sm:"A", tu
 const TI_LE_TRUNG = {SS:.15, S:.25, A:.4, B:.5};   // càng mạnh càng khó trúng; trượt thì lần 5★ sau chắc chắn trúng
 const HOAN = {5:80, 4:15, 3:4};             // ngọc hoàn khi trùng
 const GIA_QUAY = 40, VE_TAN_THU = 40;   // ngọc mỗi lượt quay; Vé Thường tặng một lần khi mở quầy
+// icon vé tự vẽ (giống nhau trên mọi máy): 0 = Vé Thường (vàng), 1 = Vé Hiếm (tím, sao)
+window.VE_ICON = (hiem, to = "1.4em") => {
+  const [nen, vien, dau] = hiem ? ["#a855f7","#3b0f6b","#ffe066"] : ["#ffd34d","#6b4300","#c77800"];
+  return `<svg viewBox="0 0 32 22" style="width:${to};height:auto;vertical-align:middle;flex:none" stroke-linejoin="round"><path d="M2 2H30V7.5a3.500 3.500 0 0 0 0 7V20H2V14.500a3.500 3.500 0 0 0 0-7Z" fill="${nen}" stroke="${vien}" stroke-width="2"/><path d="M10 4V18" stroke="${vien}" stroke-width="1.500" stroke-dasharray="2 2"/><path d="M19 5l1.800 3.800 4.200.5-3.100 2.900.8 4.100-3.700-2-3.700 2 .8-4.100-3.100-2.900 4.200-.5Z" fill="${dau}" stroke="${vien}" stroke-width="1"/></svg>`;
+};
 const UOC = {
   moi: () => ({mk:{}, san:{}, vk:[], mang:null, veT:0, veV:0, tong:0, p5:0, p4:0, tp5:0, tp4:0, chac:false, co:[], su:[], noi:{}}),
   tt: null,
@@ -1614,14 +1664,14 @@ function moUoc() {
   o.className = "uoc m3";
   o.innerHTML = `<div class="m3-man">
     <div class="m3-dau"><button data-a="banner" title="Chọn banner">◀</button><b>✦ CẦU NGUYỆN</b><i></i>
-      <span class="m3-tien">💎 <b data-u="ngoc"></b></span><span class="m3-tien">🎫 <b data-u="veT"></b></span><span class="m3-tien vang">🎟️ <b data-u="veV"></b></span>
+      <span class="m3-tien">💎 <b data-u="ngoc"></b></span><span class="m3-tien ve" data-u="oT">${VE_ICON(0,"30px")}<span>Vé Thường<b data-u="veT"></b></span></span><span class="m3-tien ve" data-u="oV">${VE_ICON(1,"30px")}<span>Vé Hiếm<b data-u="veV"></b></span></span>
       <button data-a="kho">🧩 Kho</button><button data-a="dong">✕</button></div>
     <div class="m3-tab">${Object.entries(BANNER).map(([k, v]) => `<button data-tab="${k}" class="${k == TH.banner ? "on" : ""}" style="--nen:${v.nen}">${v.ten}</button>`).join("")}</div>
     <div class="m3-hinh"><div class="m3-vong"></div><div class="m3-vong hai"></div><div class="m3-icon" data-u="icon"></div><div class="m3-chon" data-u="chon"></div></div>
     <div class="m3-tin"><div data-u="noi"></div>
       <div class="m3-bh"><span data-u="bh5"></span><div><i data-u="t5"></i></div><span data-u="bh4"></span><span data-u="chac"></span></div>
-      <div class="m3-phu"><button data-a="info">ⓘ Luật quay</button><button data-a="su">📜 Kết quả, lịch sử</button></div>
-      <div class="m3-quay"><button data-a="1">Quay 1<small>1 vé</small></button><button data-a="10" class="muoi">Quay 10<small>10 vé</small></button></div></div>
+      <div class="m3-phu"><button data-a="info">ⓘ Luật quay</button><button data-a="su">📜 Lịch sử</button></div><div class="m3-loai" data-u="loai"></div>
+      <div class="m3-quay"><button data-a="1">Quay 1<small data-u="q1"></small></button><button data-a="10" class="muoi">Quay 10<small data-u="q10"></small></button></div></div>
     <div class="m3-bao" data-u="cao"></div>
     <div class="m3-bang" data-bang="info" hidden><button data-a="an">✕ Đóng</button><h3>Luật quay</h3><p data-u="luat"></p></div>
     <div class="m3-bang" data-bang="su" hidden><button data-a="an">✕ Đóng</button><h3>Kết quả gần nhất · chạm để dùng</h3><div class="pull-grid"></div><h3>Lịch sử <button data-a="xoa">Reset</button></h3><div class="history-list"></div></div>
@@ -1632,13 +1682,17 @@ function moUoc() {
     const noi = UOC.noi(), n = NV[noi];
     const p5 = UOC.laThuong() ? s.tp5 : s.p5, p4 = UOC.laThuong() ? s.tp4 : s.p4;
     u("ngoc").textContent = ngoc; u("veT").textContent = s.veT; u("veV").textContent = s.veV;
+  { const th = UOC.laThuong(), co = th ? s.veT : s.veV, ic = VE_ICON(!th);
+    u("oT").classList.toggle("on", th); u("oV").classList.toggle("on", !th);
+    u("loai").innerHTML = ic+" Banner này dùng "+(th ? "Vé Thường" : "Vé Hiếm");
+    for (const n of [1, 10]) u("q"+n).innerHTML = ic+" × "+n+(co >= n ? " · còn "+(co-n) : " · thiếu "+(n-co)+" vé"); }
     u("bh5").innerHTML = `Còn <b>${Math.max(1, 40-p5)}</b> lượt chắc chắn 5★`; u("t5").style.width = Math.min(100, p5/40*100)+"%";
     u("bh4").innerHTML = `4★ trong <b>${Math.max(1, 10-p4)}</b> lượt`;
     u("chac").innerHTML = UOC.laThuong() ? "5★: một trong các Power của banner" : s.chac ? "5★ kế tiếp <b>chắc chắn</b> đúng Power đã chọn" : `Trúng đúng Power đã chọn: <b>${Math.round(TI_LE_TRUNG[UOC.bac(noi)]*100)}%</b>`;
     o.querySelector(".m3-man").style.setProperty("--nen", BANNER[TH.banner].nen);
     u("icon").innerHTML = huyHieu(n.trai);
     u("noi").innerHTML = `<div class="m3-sao">★★★★★</div><h2>${n.ten}</h2><p>${n.mo || ""}</p>`;
-    u("luat").textContent = (UOC.laThuong() ? "Dùng Vé Thường, 5★ là một trong các Power của banner." : "Dùng Vé Vàng, Power đang chọn thuộc bậc "+UOC.bac(noi)+".")+" Không ra 5★ thì nhận mảnh vũ khí (ghép ở Kho tại sảnh). 5★ chắc chắn ở lượt 40, 4★ mỗi 10 lượt. Thiếu vé thì tốn "+GIA_QUAY+" ngọc mỗi lượt. Đã quay tổng cộng "+s.tong+" lượt.";
+    u("luat").textContent = (UOC.laThuong() ? "Dùng Vé Thường, 5★ là một trong các Power của banner." : "Dùng Vé Hiếm, Power đang chọn thuộc bậc "+UOC.bac(noi)+".")+" Không ra 5★ thì nhận mảnh vũ khí (ghép ở Kho tại sảnh). 5★ chắc chắn ở lượt 40, 4★ mỗi 10 lượt. Thiếu vé thì tốn "+GIA_QUAY+" ngọc mỗi lượt. Đã quay tổng cộng "+s.tong+" lượt.";
     const ds = UOC.dsBanner();
     u("chon").innerHTML = ds.length > 1 ? ds.map(k => `<button class="${k == noi ? "on" : ""}" data-noi="${k}" title="${NV[k].ten}">${huyHieu(NV[k].trai)}</button>`).join("") : "";
     su.innerHTML = s.su.map((m, i) => `<button class="h-item r${mauSao(m)}" data-su="${i}"><span>${bieu(m)} ${thTen(m)} (${m.sao}★)${m.lech ? " [Lệch]" : m.up ? " [Rate-up]" : ""}</span><span>#${m.so} (P:${m.pity})</span></button>`).join("");
@@ -1751,6 +1805,17 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   #gacha.uoc.m2 .btn-wish { font-size:14px; padding:8px 4px; }
 }
 </style>`);
+// ===== KHO TRÁI: chọn trái đã sở hữu để mang theo =====
+function moKhoTrai() {
+  dung = true; for (const k in phim) phim[k] = false; chuot.giu = false;
+  const o = thKhung(); o.className = "kho"; o.style.background = "radial-gradient(circle at 50% 0,#2c1a4d,#0b0712 65%)";
+  const ds = [...NV.keys()].filter(k => coPower(k));
+  o.innerHTML = `<div class="dau"><button data-a="dong">✕ Đóng</button><b>🍇 KHO POWER</b><span></span></div><p>Chạm Power để dùng.</p><div class="luoi">`
+    + ds.map(k => `<button class="vk" data-trai="${k}" style="--m:#c77dff"><span class="anh" data-anh="${k}"></span><b>${NV[k].ten}</b><span class="so">${k == nvChon ? "✔ Đang dùng" : "Lấy"}</span></button>`).join("") + "</div>";
+  for (const e of o.querySelectorAll("[data-anh]")) thHinh({loai:"trai", k:+e.dataset.anh}, e);
+  o.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.a == "dong") return dongGacha(); if (b.dataset.trai !== undefined) chonXoay(false);
+    const cuon = o.scrollTop; taoTa(+b.dataset.trai, ta.x, ta.y); luu(); keu(700, .3, "triangle", 1400, .1); moKhoTrai(); o.scrollTop = cuon; };
+}
 function dongGacha() { const o = document.getElementById("gacha"); if (o) o.hidden = true; dung = false; }
 const GIA_MANH = {3:12, 4:4}, TI_LE_SAN = .5;   // mảnh cần để ghép; tỷ lệ mảnh rơi đúng món đang săn
 const dsManh = sao => thHang().vukhi.filter(m => m.k && !SUNG[m.k].an && (sao == 4 ? m.sao >= 4 : m.sao < 4)).map(m => m.k);
@@ -2169,12 +2234,12 @@ function moBangQuy() {   // Thánh Điện Quỷ Vương: danh sách bên trái,
 // sở hữu = đã quay trúng, đang dùng, hoặc power khởi đầu; admin có thể mở hết
 let moPowerTam = null;   // giữ trong bộ nhớ: mở file từ Zalo (content://) có thể không lưu được localStorage
 const moHetPower = () => { if (moPowerTam != null) return moPowerTam; try { return localStorage.getItem("hiepSiMoPower") == "1"; } catch { return false; } };
-const coPower = i => moHetPower() || UOC.doc().co.includes("trai:"+i);
+const coPower = i => { try { if (localStorage.getItem("hiepSiGiu") === String(i)) return true; } catch {} return moHetPower() || UOC.doc().co.includes("trai:"+i); };
 function chonQuy(i) {
   const o = document.getElementById("bangQuy"); o.hidden = true; dung = false;
   if (i < 0 || !NV[i]) return;
   if (!coPower(i)) { bao = 120; loiBao = "Ngươi chưa sở hữu " + NV[i].ten + ". Hãy quay banner trước."; return; }
-  const x = ta.x, y = ta.y; taoTa(i, x, y); luu(); bao = 100; loiBao = "Quỷ Vương ban cho ngươi: " + NV[i].ten;
+  chonXoay(false); const x = ta.x, y = ta.y; taoTa(i, x, y); luu(); bao = 100; loiBao = "Quỷ Vương ban cho ngươi: " + NV[i].ten;
   const mau = NV[i].vien;
   VFX.them(45, p => { g.globalAlpha = 1-p; for (let k = 0; k < 3; k++) VFX.vong(x, y, 20+(110-k*25)*p, 7*(1-p)+1, mau);
     VFX.duong(x, y-400, x, y, 60*(1-p), mau); for (let k = 0; k < 16; k++) { const a = k*.393+p*6, r = 100*(1-p); tron(x+Math.cos(a)*r, y-20+Math.sin(a)*r*.6, 5*(1-p)+1, mau); } });
@@ -2336,7 +2401,6 @@ onkeydown = e => {
   if (e.repeat || !dangChoi()) return;
   if (e.code == "KeyQ") QUY.dangHoa() ? QUY.q() : doiSung();
   if (e.code == "KeyE") tuongTac();
-  if (e.code == "KeyR" && !e.repeat) XO.doi();
   if (QUY.giuDuoc(e.code)) { giuPhim[e.code] = Date.now(); return; }
   if (e.code != "KeyF" || SkillSystem.trai == "hon") SkillSystem.dung(e.code == "Space" ? "KeyF" : e.code);   // Space = lướt của trái
 };
@@ -3148,7 +3212,7 @@ function capNhat() {
     const d = Math.hypot(ta.x-v.x, ta.y-v.y) || 1;
     if (d < 130 || !khoa) { const s = Math.min(d, 11); v.x += (ta.x-v.x)/d*s; v.y += (ta.y-v.y)/d*s; }
     if (d > 20) return true;
-    if (v.loai == "nl") ta.nl = Math.min(ta.nlMax, ta.nl+8); else vang += v.gt || 1;
+    if (v.loai == "nl") ta.nl = Math.min(ta.nlMax, ta.nl+(v.hoi || 8)); else vang += v.gt || 1;
     keu(v.loai == "nl" ? 900 : 1300, .05, "sine", 1600, .04); return false;
   });
   if (!MP.khach && khoa && !quai.length) {
@@ -3163,7 +3227,7 @@ function capNhat() {
         { const u_ = UOC.doc(); u_.veT++; UOC.luu(); }   // thưởng hạ boss: 1 Vé Thường
         window.NVN?.cong("boss");
         vatPham.push({loai:"cong", x:p.cx, y:p.cy}, {loai:"sung", s:sungNgau(2), x:p.cx-120, y:p.cy});
-        if (!SkillSystem.tt) { SkillSystem.tt = true; bao = 240; loiBao = "★ POWER ĐÃ THỨC TỈNH! Cổng đã mở"; } else loiBao = "Hạ boss! Cổng đã mở";
+        loiBao = "Hạ boss! Cổng đã mở";
       }
     }
   }
@@ -7598,6 +7662,7 @@ const XO = {
   doi() {
     if (!coXoay) { bao = 90; loiBao = "Hãy gặp Lão Tám Xoáy ở sảnh trước đã!"; return; }
     const S = SkillSystem; if (S.bay || LUA.bay) return;
+    if (coPower(nvChon)) { S.xoay = false; datMau(); bao = 90; loiBao = "Đang dùng Power thì không dùng được Xoáy!"; return; }
     S.xoay = !S.xoay; [S.cho, S.cho2] = [S.cho2 || {}, S.cho];
     this.mauNut(); bao = 70; loiBao = S.xoay ? "Lối đánh: Xoáy Vàng" : "Lối đánh: Power";
     VFX.sao(ta.x, ta.y, 70); keu(500,.3,"triangle",1500,.1);
@@ -7605,7 +7670,14 @@ const XO = {
   mauNut() { if (!SkillSystem.xoay) return datMau(); const s = document.documentElement.style; s.setProperty("--vien", "#e8c35a"); s.setProperty("--nen", "#2f4a2acc"); s.setProperty("--chu", "#fff3c8"); },
   hoc() {
     coXoay = true; try { localStorage.setItem("hiepSiXoay", "1"); } catch {}
-    bao = 160; loiBao = "Lão Tám Xoáy: \"Nhìn theo đường xoắn vàng. Bấm R (hoặc 🌀) để đổi lối đánh.\""; keu(700,.4,"triangle",1400);
+    const S = SkillSystem;
+    if (coPower(nvChon)) {   // đã có Power: nói chuyện để đổi qua lại Power ⇄ Xoáy
+      if (S.bay || LUA.bay) return;
+      const bat = !S.xoay; chonXoay(bat); S.xoay = bat; [S.cho, S.cho2] = [S.cho2 || {}, S.cho]; this.mauNut();
+      bao = 160; loiBao = bat ? "Lão Tám Xoáy: \"Cất Power đi, dùng Xoáy.\"" : "Lão Tám Xoáy: \"Được, trả Power lại cho ngươi.\"";
+      VFX.sao(ta.x, ta.y, 70); keu(500,.3,"triangle",1500,.1); return;
+    }
+    bao = 160; loiBao = "Lão Tám Xoáy: \"Nhìn theo đường xoắn vàng. Xoáy chỉ dùng được khi ngươi chưa có Power.\""; keu(700,.4,"triangle",1400);
   },
   trung(q, st) { trung(q, st); this.nhip = Math.min(5, this.dem()+1); this.het = VFX.t+360; },
   vung(x, y, r, st) { for (const q of quai) if (Math.hypot(q.x-x, q.y-y) < r+q.r) this.trung(q, st); },
@@ -8479,7 +8551,7 @@ const SkillSystem = {
       ta.nl -= c.nl;
     }
     this.cho[code] = this.hoi(c);
-    if (this.trai == "huou" && code == "KeyC") { if (LOC.canC > VFX.t) LOC.canC = 0; else { LOC.canC = VFX.t+110; this.cho[code] = 22; } }
+    if (this.trai == "huou" && code == "KeyF") { if (LOC.canC > VFX.t) LOC.canC = 0; else { LOC.canC = VFX.t+110; this.cho[code] = 22; } }
     c.dung(this.tt, goc(), {x:chuot.x+cam.x, y:chuot.y+cam.y});
     { const [m1, m2] = mauTrai(), to = this.tt ? 1.5 : 1;
       VFX.them(22, p => { g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 1-p;
@@ -8729,7 +8801,7 @@ const VFX = {
     if (ta.thieu > 0) { ta.thieu--; chuVien("Không đủ năng lượng!", VW/2, 515, 18, "#4cc9f0"); }
     if (DD) return;
     if (NR.dangHoa()) NR.veNut(g, VW-95, 505, 46);
-    Object.entries(F.skills).forEach(([k, c], i) => {
+    Object.entries(F?.skills || {}).forEach(([k, c], i) => {
       const OY = 158, x = 10+i*50, con = S.voHan ? 0 : Math.max(0, S.cho[k] || 0);
       g.fillStyle = F.hud?.o || "#5c4a00"; g.fillRect(x, OY, 46, 48);
       g.strokeStyle = F.hud?.vien || "#FFD700"; g.lineWidth = 1; g.strokeRect(x, OY, 46, 48);
@@ -9302,7 +9374,7 @@ Fruits.huou = {
   skills:{
     KeyZ:{ten:"Phong Diệp", cd:80, nl:20, dung() { LOC.z(); }},
     KeyX:{ten:"Mạn Đằng", cd:240, nl:35, dung(tt, a, m) { LOC.x(m); }},
-    KeyC:{ten:"Linh Lộc", cd:130, nl:18, dung() { LOC.c(); }},
+    KeyF:{ten:"Linh Lộc", cd:130, nl:18, dung() { LOC.c(); }},   // chiêu lướt: nằm ở nút lướt (F / Space)
     KeyV:{ten:"Đại Thụ", cd:720, nl:75, dung(tt, a, m) { LOC.v(m); }}
   }
 };
@@ -9536,8 +9608,8 @@ function noiTongDo(v) {
   VFX.them(40, p => { g.globalAlpha = 1-p; VFX.vong(x, y+20, 20+90*p, 6*(1-p)+1, m2); VFX.duong(x, y-300, x, y+20, 34*(1-p), m1+"99"); VFX.duong(x, y-300, x, y+20, 10*(1-p), m3); });
   keu(120+v.i*60,.8,"sawtooth",700,.12); rung = 10;
   if (d.trai == "fire" && !daMua("fire")) { bao = 180; loiBao = "Lửa V3: đấu tông đồ ở cổng Hầm ngục"; return; }
-  if (d.trai != "loi3" && (d.trai == "fire" || SkillSystem.trai == d.trai) && !muaMo(d.trai, GIA_V3, "V3 · " + d.ten)) return;
-  if (d.trai == "loi3" && !coPower(NV.findIndex(n => n.trai == "loi3")) && !muaMo("loi3", GIA_V3, "V3 · " + d.ten)) return;
+  if (d.trai != "loi3" && (d.trai == "fire" || SkillSystem.trai == d.trai) && !daMua(d.trai)) { bao = 180; loiBao = "V3: đấu tông đồ ở cổng Hầm ngục để mở"; return; }
+  if (d.trai == "loi3" && !daMua("loi3")) { bao = 180; loiBao = "Lôi V3: đấu tông đồ ở cổng Hầm ngục để mở"; return; }
   if (d.trai == "fire") return moHoaTo();
   if (d.trai == "light") return APOLLO.noiChuyen();
   if (d.trai == "dark") return HADES.noiChuyen();
@@ -10243,8 +10315,6 @@ const CU = (() => {
   const nutNhat = taoNut("✋", "", goc_(18,49,13) + "font-size:calc(var(--u)*7)");
   nutNhat.onpointerdown = () => { if (dangChoi()) tuongTac(); };
   nutNhat.style.display = "none";   // đã có nút tương tác ghi chữ
-  const nutXoay = taoNut("🌀", "", goc_(3,64,13) + "font-size:calc(var(--u)*7)");
-  giu(nutXoay, () => { if (dangChoi()) XO.doi(); });
 
   const he = [];
   const nutHe = (noi_, f) => { const b = taoNut(noi_, "he", ""); b.onclick = () => f(b); he.push(b); };
@@ -10282,7 +10352,6 @@ const CU = (() => {
       g.beginPath(); g.arc(p.x, p.y, ngam.ma == "KeyC" ? 90 : 24, 0, 7); g.stroke(); g.restore();
     },
     veNut() {
-      nutXoay.style.display = coXoay && coPower(nvChon) ? "" : "none";
       if (!DD) return;
       const an = !dangChoi();
       doi(cu, "an", an, v => { cu.classList.toggle("an", v); if (v) tha(); });
@@ -13065,7 +13134,7 @@ function nhanCuaChu(d) {
     roi(khoa.cx, khoa.cy, "nl", 8); roi(khoa.cx, khoa.cy, "xu", 3);
     if (khoa.loai == "boss") {
       vatPham.push({loai:"cong", x:khoa.cx, y:khoa.cy}, {loai:"sung", s:sungNgau(2), x:khoa.cx-120, y:khoa.cy});
-      if (!SkillSystem.tt) { SkillSystem.tt = true; bao = 240; loiBao = "★ POWER ĐÃ THỨC TỈNH! Cổng đã mở"; } else loiBao = "Hạ boss! Cổng đã mở";
+      loiBao = "Hạ boss! Cổng đã mở";
     }
   }
   khoa = p;
@@ -13187,6 +13256,7 @@ function phat(id, e) {
     s.cho = Object.fromEntries(Object.entries(s.cho || {}).map(([k, v]) => [k, v + VFX.t]));
     Object.assign(ta, s, {x:e.x, y:e.y, o:e.o, dang:e.dang}); vu = e.vu;
     Object.assign(SkillSystem, {trai:e.trai, tt:e.tt, nr:e.nr, xoay:e.xoay, voHan:true, cho:{}, nrCho:0, lan:0});
+    if (e.botHoa !== undefined) SkillSystem.hoa = e.botHoa ? VFX.t+600 : 0;
     if (e.xo) Object.assign(XO, e.xo);
     const R = Math.random; Math.random = gieo(e.hat);
     try { e.loai == "s" ? goc_dung(e.code) : goc_danh(); } finally { Math.random = R; }
@@ -13194,7 +13264,7 @@ function phat(id, e) {
 }
 // danh sách bạn đang thấy, kèm mã để giữ đúng bản sao
 const vaiBot = () => { const b = window.BOT_VAI?.(); return b ? [{...nguoi(), ...b}] : []; };
-window.BOT_PHAT = e => phat("bot", {...nguoi(), ...e});
+window.BOT_PHAT = e => phat("bot", {...nguoi(), ...e, botHoa:!!window.BOT_VAI?.()?.botHoa});
 const dsBan = () => vaiBot().concat(MP.khach ? khac : [...ban].filter(([, b]) => b.ng).map(([id, b]) => ({...b.ng, id, aoHT:b.aoToi})));
 function nhipBan() {      // mỗi nhịp game: cho đạn, lửa, rồng... của bạn chuyển động
   const ds = dsBan(), con = new Set(ds.map(n => n.id));
@@ -13208,6 +13278,7 @@ function nhipBan() {      // mỗi nhịp game: cho đạn, lửa, rồng... c�
       Object.assign(ta, {vx:n.vx, vy:n.vy, o:n.o, dang:n.dang, thu:0, mau:n.hp, mauMax:n.hpMax, nl:999});
       ta.hoi--; ta.luc++; vu = n.vu;
       Object.assign(SkillSystem, {trai:n.trai, tt:n.tt, nr:n.nr, xoay:n.xoay, voHan:true});
+      if (n.botHoa !== undefined) SkillSystem.hoa = n.botHoa ? VFX.t+600 : 0;
       if (SkillSystem.bay) { if (n.bay) SkillSystem.bay.doi = 0, SkillSystem.bay.khoaHuong = false; else SkillSystem.bay = null; }
       if (LUA.bay && !n.luaBay) LUA.bay = null;
       nhipDan(); SkillSystem.capNhat(false); nhipMoi(); nhip9(); nhip36();
@@ -16266,7 +16337,7 @@ function veSkin(q) {
     o = document.createElement("div");
     o.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(300px,90vw);max-height:92vh;overflow:auto;padding:12px;background:#160f28;border:2px solid #ffd166;border-radius:12px;color:#fff;font:14px sans-serif";
     o.innerHTML = `<b style="color:#ffd166">🛠️ Admin</b>`
-      + chonDS("adC", [1,2,3].map(i => [i, "Chương "+i])) + chonDS("adM", [1,2,3,4,5].map(i => [i, "Màn "+i]))
+      + chonDS("adC", [1,2,3].map(i => [i, "Chương "+i])) + chonDS("adM", Array.from({length:SO_MAN}, (_, i) => [i+1, "Màn "+(i+1)]))
       + chonDS("adB", [["", "Boss ngẫu nhiên theo chương"], ["do", "👹 Quỷ Đỏ"], ["rieu", "🪓 Khổng Lồ Rìu"], ["ran", "🐍 Mãng Xà"], ["ignis", "🔥 Ignis"], ["phara", "🏺 Pharaoh"], ["rong", "🐉 Rồng Hoàng Kim"], ["warg", "🐺 Warg"], ["hk", "🗡️ Hỏa Kiếm Cơ"], ["nt4", "🌪️ Tứ Nguyên Tố"]]) + chonDS("adL", Object.entries(LOAI_P)) + chonDS("adD", [["", "Địa hình ngẫu nhiên"], ...DIA_HINH.map(d => [d.ten, TEN_DH[d.ten] || d.ten])])
       + [["di","🚀 Đến phòng"], ["bat", "🛡️ Bất tử: " + (batTu ? "BẬT" : "tắt")], ["diet","💥 Diệt hết quái"], ["ngoc","💎 +1000 ngọc"], ["khung","🖼️ Mở hết khung hồ sơ: BẬT"], ["power", "🔓 Mở mọi Power: " + (moHetPower() ? "BẬT" : "tắt")], ["dong","Đóng"]]
         .map(([a, t_]) => `<button data-a="${a}" style="display:block;width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid #ffd166;background:#3a2560;color:#fff;font-weight:bold">${t_}</button>`).join("")
@@ -16284,19 +16355,19 @@ return; }
       if (a == "diet") { for (const q of quai) q.mau = 0; return dong(); }
       const v = id => o.querySelector("#"+id).value;
       boss = v("adB"); window.bossAdmin = boss;
-      if (!den(+v("adC"), +v("adM"), boss ? "boss" : v("adL"), v("adD"))) o.querySelector("#adTB").textContent = "Màn này không có loại phòng đó. Hãy đổi màn (boss ở màn 5).";
+      if (!den(+v("adC"), +v("adM"), boss ? "boss" : v("adL"), v("adD"))) o.querySelector("#adTB").textContent = "Màn này không có loại phòng đó. Hãy đổi màn (boss ở màn " + SO_MAN + ").";
       else dong();
       window.bossAdmin = "";
     };
     document.body.appendChild(o);
   }
   function den(c, m, loai, dh) {
-    if (loai == "boss") m = 5;
+    if (loai == "boss") m = SO_MAN;
     const cu = [chuong, man, sanh];
     let p = null;
     chuong = c; man = m; sanh = false; trongGacha = trongDen = trongTest = false;
     quai = []; dan = []; danQ = []; khoa = null;
-    for (let i = 0; i < 200 && !p; i++) { taoTang(); p = phong.find(x => x.loai == loai); }   // bản đồ ngẫu nhiên: tạo lại tới khi có phòng cần tìm
+    for (let i = 0; i < 40 && !p; i++) { taoTang(); p = phong.find(x => x.loai == loai); }   // bản đồ ngẫu nhiên: tạo lại tới khi có phòng cần tìm
     if (!p) { [chuong, man, sanh] = cu; trongTest = trongDen = false; if (sanh) choiMoi(); else taoTang(); return false; }
     if (dh) { phong[0].dh = DIA_HINH.findIndex(d => d.ten == dh); veNen(); }
     thua = thang = false; ta.mau = ta.mauMax; ta.giap = ta.giapMax; ta.nl = ta.nlMax;   // vào phòng mới với đầy máu
@@ -17314,7 +17385,7 @@ if (!skinMua.includes("q") && TPQ[tpQuy]?.pk == "chien") tpQuy = 0;
   function veNV() {
     const d = gio4(), con = 1440-d.getHours()*60-d.getMinutes();
     return `<div style="display:flex;justify-content:space-between"><b>Hoạt động ${diem()}/100</b><small>⏳ Còn ${con/60|0} giờ ${con%60} phút</small></div>${thanh(diem(), 100)}<div class="moc">` +
-      MOC.map(([m,n,v],i) => { const da = st.nhan.includes(i), duoc = !da && diem() >= m; return `<button data-m="${i}" class="${duoc ? "nhan" : ""}" ${duoc ? "" : "disabled"}>${ruong(da, v)}${n} ${da_}${v ? " + vé" : ""}<br>${da ? "Đã nhận" : m+" điểm"}</button>`; }).join("") + `</div>` +
+      MOC.map(([m,n,v],i) => { const da = st.nhan.includes(i), duoc = !da && diem() >= m; return `<button data-m="${i}" class="${duoc ? "nhan" : ""}" ${duoc ? "" : "disabled"}>${ruong(da, v)}${n} ${da_}${v ? " + " + VE_ICON(0) : ""}<br>${da ? "Đã nhận" : m+" điểm"}</button>`; }).join("") + `</div>` +
       st.viec.map(k => { const [ten,m,bt] = DS[k], c = st.td[k]||0; return dong_(c >= m, bt, `<b>${ten}</b>${thanh(c, m)}`, c >= m ? `<span class="dauXong">XONG</span>` : `<small>${c}/${m}<br>+25 điểm</small>`); }).join("") +
       `<small>Rương chưa nhận sẽ mất khi sang ngày mới (4:00 sáng).</small>`;
   }
@@ -17471,7 +17542,7 @@ if (!skinMua.includes("q") && TPQ[tpQuy]?.pk == "chien") tpQuy = 0;
   function choiTiep() {
     const l = luot; if (!l) return;
     doKho = l.doKho; batDau(l.nv);
-    ({chuong, man, dot, vang, ha, daNhan, giay} = l); man = Math.min(man, SO_MAN); dot = doSau(chuong, man);   /* lượt lưu từ bản 5 màn */ SkillSystem.reset(); SkillSystem.tt = l.tt; taoTang();
+    ({chuong, man, dot, vang, ha, daNhan, giay} = l); man = Math.min(man, SO_MAN); dot = doSau(chuong, man);   /* lượt lưu từ bản 5 màn */ SkillSystem.reset(); SkillSystem.tt = coTT(); taoTang();
     Object.assign(ta, l.t); vu = SUNG[ta.o[ta.dang]].hinh; luot = l; ghi("hsLuotDo", l);
     bao = 150; loiBao = "Chơi tiếp: chương " + chuong + ", tầng " + man;
   }
@@ -17692,7 +17763,7 @@ function nhip(q) {
   } else if (q.s == "ken") {                    // PHA 2: kén — chỉ nhận 35% sát thương
     if (q.mau < q.mauKen) q.mau = q.mauKen-(q.mauKen-q.mau)*.35;
     q.mau = q.mauKen = Math.max(q.mau, q.mauMax*.62);
-    if (q.dem%64 == 30) { vongHo(q, 22, a+(Math.random()-.5)*2.4, q.dem*.01); fx("v_no", q.x, q.y-20, 130); keu(300, .2, "sine", 120, .08); }
+    if (q.dem%64 == 30) { vongHo(q, 14, a+(Math.random()-.5)*2.4, q.dem*.01); fx("v_no", q.x, q.y-20, 130); keu(300, .2, "sine", 120, .08); }
     if (q.dem <= 0) { q.pha = 3; q.r = 56; q.giu = q.mau; doi(q, "noKen", 70); rung = 26; VFX.chop = .6; keu(60, 1.1, "sawtooth", 50, .18); bao_("🐉 RỒNG HOÀNG KIM GIÁNG THẾ!", 140); fx("v_no", q.x, q.y-40, 320, 36); }
   } else if (q.s == "noKen" || q.s == "gamNoi") {
     q.mau = q.giu; q.dau = 0;
@@ -17722,7 +17793,7 @@ function nhip(q) {
     if (q.dem <= 0) doi(q, "di", q.noi ? 45 : 70);
   } else if (q.s == "troi") {                   // gầm trời: cột sáng giáng xuống
     if (q.dem < 90 && q.dem%(q.noi ? 10 : 15) == 0) { const gan = q.dem%2 == 0 && q.dem%30 == 0; cotVang(q, ta.x+(gan ? 0 : Math.random()*260-130), ta.y+(gan ? 0 : Math.random()*180-90)); }
-    if (q.noi && q.dem == 40) vongHo(q, 18, a+1.2, 0);
+    if (q.noi && q.dem == 40) vongHo(q, 12, a+1.2, 0);
     if (q.dem <= 0) doi(q, "di", q.noi ? 55 : 85);
   } else if (q.s == "laoBao") {
     q.huong = Math.cos(q.goc) < 0 ? -1 : 1;
@@ -17878,17 +17949,17 @@ capNhat = function () {
     const n = q.nd = (q.nd || 0)+1, a = Math.atan2(ta.y-q.y, ta.x-q.x);
     const quat = k => { for (let i = -k; i <= k; i++) window.rongBanLua(q, a+i*.16); };
     if (q.pha == 1) {                       // tiên nhỏ: vòng đạn + chùm nhắm thẳng
-      if (n%70 == 0) vong(q, 14, n*.013);
-      if (n%45 == 0) quat(1);
+      if (n%130 == 0) vong(q, 8, n*.013);
+      if (n%100 == 0) quat(1);
     } else if (q.pha == 2) {                // kén: xoắn ốc đôi
-      if (n%7 == 0) vong(q, 2, n*.031);
+      if (n%20 == 0) vong(q, 2, n*.031);
     } else if (q.s == "tho" || q.s == "lao" || q.s == "laoBao") {
-      if (n%55 == 0) vong(q, q.noi ? 18 : 14, n*.021);
+      if (n%90 == 0) vong(q, q.noi ? 10 : 8, n*.021);
     } else {                                // xoắn ốc nhiều nhánh, đảo chiều mỗi 4 giây
       const chieu = (n/240|0)%2 ? -1 : 1;
-      if (n%(q.noi ? 8 : 10) == 0) vong(q, q.noi ? 4 : 3, chieu*n*.027);
-      if (n%75 == 0) quat(q.noi ? 3 : 2);
-      if (q.noi && n%150 == 0) vong(q, 24, n*.01);
+      if (n%280 < 200 && n%(q.noi ? 16 : 22) == 0) vong(q, q.noi ? 3 : 2, chieu*n*.027);
+      if (n%150 == 0) quat(q.noi ? 2 : 1);
+      if (q.noi && n%300 == 0) vong(q, 14, n*.01);
     }
   }
   return kq;
@@ -19357,13 +19428,26 @@ const CHIEU_LUA = {
 };
 // ----- RAID: dùng đúng bộ chiêu gốc của trái (V1 hoặc V2), vùng đỏ báo trước -----
 const BIEN = ["rong","spino","quy"];   // các trái này phải ở dạng biến hình mới ra chiêu
+const botHoa = q => q.ht == "venom" && q.mau <= q.mauMax/2;   // Venom hóa Tam Đầu Long khi còn nửa máu
 window.BOT_VAI = () => { const q = DAU.raid !== false && quai.find(o => o.bot && o.raid && o.mau > 0); if (!q) return null;
-  return {id:"bot", x:q.x, y:q.y, vx:0, vy:0, trai:q.ht, tt:q.v == 2, nr:BIEN.includes(q.ht), xoay:false, bay:false, luaBay:false, chet:true, hp:9, hpMax:9}; };
+  return {id:"bot", botHoa:botHoa(q), x:q.x, y:q.y, vx:0, vy:0, trai:q.ht, tt:q.v == 2, nr:BIEN.includes(q.ht), xoay:false, bay:false, luaBay:false, chet:true, hp:9, hpMax:9}; };
 const dsChieu = h => Object.entries(Fruits[h]?.skills || {}).filter(([k]) => /Key[ZXCVF]/.test(k));
 const VUNG = {KeyZ:[110,40,18], KeyX:[140,46,22], KeyC:[165,52,26], KeyV:[220,72,36], KeyF:[100,34,16]};
 let soPhat = 0, phatCuoi = null;
 // hình đánh riêng của từng hệ, dựa theo chiêu V1. D = vòng, L = vệt; m = 1 (V1) hoặc 1.4 (V2)
 const CHIEU_HE = {
+  venom: {
+    KeyZ: (D, L, q, p, a, m) => { for (const l of m > 1 ? [-.6,-.3,0,.3,.6] : [-.4,-.2,0,.2,.4]) L(q.x, q.y, q.x+Math.cos(a+l)*560, q.y+Math.sin(a+l)*560, 18, 34+Math.abs(l)*30); },
+    KeyX: (D, L, q, p, a, m) => { D(p.x, p.y, 130*m, 42); for (let n = 1; n < 3; n++) D(p.x, p.y, 95*m, 42+n*34); },
+    KeyC: (D, L, q, p, a, m) => { for (let i = 0; i < 7*m|0; i++) D(p.x+(i ? lac(460) : 0), p.y+(i ? lac(340) : 0), 72, 36+i*7); },
+    KeyV: (D, L, q, p, a, m) => { for (const l of [-.5,0,.5]) L(q.x, q.y, q.x+Math.cos(a+l)*700, q.y+Math.sin(a+l)*700, 38*m, 46+Math.abs(l)*40); }
+  },
+  rong: {
+    KeyZ: (D, L, q, p, a, m) => { for (let i = 1; i <= 5; i++) for (const l of [-1,0,1]) D(q.x+Math.cos(a+l*.28)*i*90, q.y+Math.sin(a+l*.28)*i*90, 24+i*8, 30+i*6); },
+    KeyX: (D, L, q, p, a, m) => { for (let i = 0; i < 9; i++) D(p.x+Math.cos(i*.698)*190, p.y+Math.sin(i*.698)*190, 48, 36+i*3); D(p.x, p.y, 110*m, 72); },
+    KeyC: (D, L, q, p, a, m) => { for (const l of [-.45,0,.45]) for (let i = 1; i <= 6; i++) D(q.x+Math.cos(a+l)*i*95, q.y+Math.sin(a+l)*i*95, 44*m, 32+i*8); },
+    KeyV: (D, L, q, p, a, m) => { D(p.x, p.y, 130*m, 44); for (let v = 1; v <= 3; v++) for (let i = 0; i < 8; i++) { const h = i*.785+v*.4; D(p.x+Math.cos(h)*v*135, p.y+Math.sin(h)*v*135, 55*m, 44+v*24); } }
+  },
   light: {
     KeyZ: (D, L, q, p, a, m) => { for (let i = 0; i < 3*m|0; i++) { const b = a+(i%2 ? 1 : -1)*Math.ceil(i/2)*.2; L(q.x, q.y, q.x+Math.cos(b)*650, q.y+Math.sin(b)*650, 22, 34+i*9); } },
     KeyX: (D, L, q, p, a, m) => { for (let i = 0; i < 14*m; i++) D(p.x+lac(520), p.y+lac(380), 48, 40+i*4); },
@@ -19406,14 +19490,15 @@ function totRaid(q) {
   }
   q.vuaLuot = false;
   q.truocDo = k; const p = doan(q, 40), a = goc_(q, p);
-  raChieu(q, ((v2 && c.tenT) || c.ten || "CHIÊU").toUpperCase(), 68);
+  const cH = (botHoa(q) && Fruits.venomRong.skills[k]) || c;
+  raChieu(q, ((v2 && cH.tenT) || cH.ten || "CHIÊU").toUpperCase(), 68);
   const them = v2 ? 26 : 36, lau = (r, cho) => Math.round(Math.max(cho+them, r/3+30)*.8);   // thời gian né
   q.hoi = v2 ? 120 : 140;
   const H = window.HEFX[q.ht], no = (x, y, r) => () => H ? H.no(x, y, r) : FX.no(x, y, r, 16);
   he[k]((x, y, r, cho) => vung(q, {x, y, r, cho:lau(r, cho), st:v2 ? 20 : 14, no:no(x, y, r)}),
     (x, y, X, Y, r, cho) => vung(q, {x, y, X, Y, r, cho:lau(r, cho), st:v2 ? 22 : 16, no:() => H ? H.dai(x, y, X, Y, r) : FX.daiLua(x, y, X, Y, 0, 14)}), q, p, a, m);
-  VFX.sau(12+them, () => { if (q.mau <= 0) return;
-    phatCuoi = {n:++soPhat, e:{loai:"s", code:k, trai:q.ht, tt:v2, nr:false, xoay:false, s:{}, hat:Math.random()*1e9|0, x:q.x, y:q.y, a, ax:p.x, ay:p.y}};
+  VFX.sau(12+them, () => { if (q.mau <= 0 || (q.ht == "venom" && k == "KeyV")) return;
+    phatCuoi = {n:++soPhat, e:{loai:"s", code:k, trai:q.ht, tt:v2, nr:BIEN.includes(q.ht), xoay:false, s:{}, hat:Math.random()*1e9|0, x:q.x, y:q.y, a, ax:p.x, ay:p.y}};
     window.BOT_PHAT(phatCuoi.e); });
 }
 function tot(q) {   // chọn chiêu theo khoảng cách, không lặp chiêu vừa dùng
@@ -19463,7 +19548,7 @@ DAU.ai = q => {
   else if (q.lao) {
     const l = q.lao; l.t++;
     if (l.t > l.cho) { q.x += Math.cos(l.a)*14; q.y += Math.sin(l.a)*14; const H = q.raid && window.HEFX[q.ht];
-      if (H && l.t == l.cho+1 && Fruits[q.ht]?.skills.KeyF) { phatCuoi = {n:++soPhat, e:{loai:"s", code:"KeyF", trai:q.ht, tt:q.v == 2, nr:false, xoay:false, s:{}, hat:Math.random()*1e9|0, x:q.x, y:q.y, a:l.a, ax:q.x+Math.cos(l.a)*250, ay:q.y+Math.sin(l.a)*250}}; window.BOT_PHAT(phatCuoi.e); }
+      if (H && l.t == l.cho+1 && Fruits[q.ht]?.skills.KeyF) { phatCuoi = {n:++soPhat, e:{loai:"s", code:"KeyF", trai:q.ht, tt:q.v == 2, nr:BIEN.includes(q.ht), xoay:false, s:{}, hat:Math.random()*1e9|0, x:q.x, y:q.y, a:l.a, ax:q.x+Math.cos(l.a)*250, ay:q.y+Math.sin(l.a)*250}}; window.BOT_PHAT(phatCuoi.e); }
       if (H) { if (l.t%3 == 0) H.dan(q.x, q.y); } else FX.no(q.x, q.y, 50, 6); MP.trung(p => xa(q, p) < 45, 15); if (l.t > l.cho+18) { q.lao = null; if (H) H.no(q.x, q.y, 60); else noLua(q.x, q.y, 60); } }
   } else if (!q.phan) {   // giữ cự ly: máu thấp thì thả diều
     const muon = q.mau < q.mauMax*.35 ? 300 : 190, s = (v2 ? 3.2 : 2.6), h = d > muon+40 ? a : d < muon-60 ? a+3.14 : a+1.57*(q.t%240 < 120 ? 1 : -1);
@@ -19502,11 +19587,21 @@ DAU.ve = q => {
   if (q.gong > 0) { THEME[q.ht || "fire"].fx.quang(q.x, q.y-6, 40+50*(1-q.gong/q.gongMax)); chuVien(q.chieu+"!", q.x, q.y-80, 16, "#ffe14a"); }
   if (q.lao && q.lao.t <= q.lao.cho) { g.strokeStyle = "#ff3a2a66"; g.lineWidth = 36; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x+Math.cos(q.lao.a)*250, q.y+Math.sin(q.lao.a)*250); g.stroke(); }
   dan_(sang("#ff2a2a", 55), q.x, q.y);
+  const hinhHoa = q.raid && (q.ht == "rong" || botHoa(q));
+  if (hinhHoa) {   // dùng đúng hình hóa của trái
+    if (q.ht == "venom" && !q.daHoa) { q.daHoa = true; loiBao = "Tông đồ hóa TAM ĐẦU LONG!"; bao = 120; window.HEFX.venom.no(q.x, q.y, 150); }
+    const mat = ta.x < q.x ? -1 : 1, dang = {k:"", p:0, f:q.lao ? 1 : 0, n:0, mat};
+    g.save();
+    if (q.ht == "rong") NR.veRong(q.x, q.y+22, mat < 0 ? Math.PI : 0, 1, dang); else DOC.veRongDoc(q.x, q.y+22, 1, dang);
+    g.restore();
+    g.restore();   // đóng g.save() ở đầu DAU.ve, thiếu là mất hết thanh máu
+  } else {
   const AD = window.AD_MAC, lat = ta.x < q.x, i = (q.t/8|0)%4;
   bong(q.x, q.y+23, 17);
   g.translate(q.x, q.y+23); g.scale(lat ? -.8 : .8, .8); g.imageSmoothingEnabled = false;
   if (AD?.anh.complete) g.drawImage(anhBan(AD, q.ht || "fire"), i*96, (q.lao || q.luot ? 3 : 2)*96, 96, 96, -48, -90, 96, 96);
   g.restore();
+  }
   if (q.phan > 0) { g.save(); g.strokeStyle = "#ffe14a"; g.lineWidth = 5; g.setLineDash([12, 8]); g.beginPath(); g.arc(q.x, q.y-6, 46, q.t/10, q.t/10+6.3); g.stroke(); g.restore(); }
 };
 function vao(cap, he = "fire", raid = false) {
@@ -19520,7 +19615,7 @@ function vao(cap, he = "fire", raid = false) {
   batDau(); if (sanh) return;
   DAU.on = true; DAU.cap = cap; chuong = 1; man = SO_MAN; dot = doSau(chuong, man);
   SkillSystem.reset(); SkillSystem.tt = coTT();   // dùng trái nào cũng được
-  window.bossAdmin = "do"; window.raidNen = {light:"cat", ice:"bang", dark:"mo", magma:"nham", loi:"sao", fire:"nham"}[he];   // đấu trường luôn là dung nham
+  window.bossAdmin = "do"; window.raidNen = {light:"cat", ice:"bang", dark:"mo", magma:"nham", loi:"sao", venom:"doc", rong:"nham", fire:"nham"}[he];   // đấu trường luôn là dung nham
   let p; for (let k = 0; k < 50 && !p; k++) { taoTang(); p = phong.find(x => x.loai == "boss"); }
   window.bossAdmin = ""; window.raidNen = "";
   p.tham = true; p.song = 1; khoa = p; quai = [];
@@ -19542,7 +19637,7 @@ DAU.thang = () => {
   const c = DAU.cap, d = doc(), k = "v"+c; d[k] = Math.min(CAN[c], (d[k] || 0)+DUOC[c]); ghiJ("hiepSiDiem", d);
   let tin = "Thắng! +" + DUOC[c] + " điểm Lửa (" + d[k] + "/" + CAN[c] + ")";
   if (d[k] >= CAN[c]) { let m = {}; try { m = JSON.parse(localStorage.getItem("hiepSiMua") || "{}"); } catch {}
-    m[c == 2 ? "v2_fire" : "fire"] = 1; ghiJ("hiepSiMua", m); tin = c == 2 ? "🔥 ĐÃ MỞ LỬA V2! Bật Thức tỉnh ở sảnh" : "🔥 ĐÃ MỞ LỬA V3! Đến Tông đồ Hỏa để bật chiêu"; }
+    m[c == 2 ? "v2_fire" : "fire"] = 1; ghiJ("hiepSiMua", m); tin = c == 2 ? "🔥 ĐÃ MỞ LỬA V2!" : "🔥 ĐÃ MỞ LỬA V3! Đến Tông đồ Hỏa để bật chiêu"; }
   bao = 180; loiBao = tin;
   if (!MP.khach) DAU.hen = setTimeout(() => { choiMoi(); bao = 220; loiBao = tin; }, 2500);
 };
@@ -19584,11 +19679,13 @@ DAU.menu = () => {
       ice: `<path fill="none" stroke="#bff4ff" stroke-width="7" stroke-linecap="round" d="M50 8v84M14 29l72 42M14 71l72-42M38 14l12 12 12-12M38 86l12-12 12 12M14 44l16-5-3-17M86 56l-16 5 3 17M27 78l3-17-16-5M73 22l-3 17 16 5"/>`,
       dark: `<path fill="#8b46ff" d="M64 8C38 6 14 24 14 52c0 24 20 42 44 40 14-1 26-9 32-20-30 10-52-6-52-28 0-18 10-30 26-36z"/><circle cx="68" cy="42" r="12" fill="#14042a" stroke="#c9a8ff"/>`,
       magma: `<path fill="#4a1a0c" d="M6 92L36 34h28l30 58z"/><path fill="#ff6a0e" d="M36 34h28l-5 22-6-10-5 30-7-26-6 8z"/><path fill="#ffb020" d="M40 28q-8-14 4-20 0 10 8 10 2-8 12-8-6 10 0 18z"/>`,
-      loi: `<path fill="#ffe14a" d="M58 4L20 56h24L34 96l48-58H56L72 4z"/>`
+      loi: `<path fill="#ffe14a" d="M58 4L20 56h24L34 96l48-58H56L72 4z"/>`,
+      venom: `<path fill="#7ccf2a" d="M50 6C66 32 80 48 80 66a30 30 0 01-60 0c0-18 14-34 30-60z"/><circle cx="40" cy="64" r="7" fill="#14230a"/><circle cx="61" cy="64" r="7" fill="#14230a"/>`,
+      rong: `<path fill="#ffd23a" d="M16 20l22 14h24l22-14-8 30 10 14-22 6-14 24-14-24-22-6 10-14z"/><circle cx="39" cy="52" r="5" fill="#7a1a00"/><circle cx="61" cy="52" r="5" fill="#7a1a00"/>`
     };
     bang.innerHTML = dau + theLua + NV.filter(n => HINH[n.trai]).map(n => { const toi = n.nen?.[0] || "#222222";
       return the(svg(HINH[n.trai]), n.ten, "Raid", toi, "#0b0710", (() => { const h = n.trai, x2 = daMua("v2_"+h) || daMua("v2"), x3 = daMua(h == "loi" ? "loi3" : h);
-        return btn(h+":2", x2 ? "V2 ✔ đã mở" : "V2 · "+(d[h+"_v2"] || 0)+"/100", toi) + btn(h+":3", x3 ? "V3 ✔ đã mở" : x2 ? "V3 · "+(d[h+"_v3"] || 0)+"/300" : "V3 🔒 cần V2", "#8a1840", !x2); })()); }).join("");
+        return btn(h+":2", x2 ? "V2 ✔ đã mở" : "V2 · "+(d[h+"_v2"] || 0)+"/100", toi) + (h == "venom" || h == "rong" ? "" : btn(h+":3", x3 ? "V3 ✔ đã mở" : x2 ? "V3 · "+(d[h+"_v3"] || 0)+"/300" : "V3 🔒 cần V2", "#8a1840", !x2)); })()); }).join("");
     bang.onclick = ev => { ev.stopPropagation(); const r = ev.target.closest("button"); if (!r) return;
       const [h, c] = (r.dataset.r || r.dataset.k).split(":"); if (h == "ve") return bang.remove(); dong(); vao(+c, h, h != "fire"); };
     o.appendChild(bang);
@@ -19629,6 +19726,12 @@ window.HEFX = (() => {
         ve(34, p => { o(x, y, r, "#3a0a00cc"); o(x, y, r*.7*(1-p*.3), "#ff4d00"); o(x, y, r*.35*(1-p), "#ffd27a"); for (const [a, k, c] of ds) { const u = x+Math.cos(a)*r*k*p, v = y+Math.sin(a)*r*k*p-Math.sin(p*Math.PI)*60*k; o(u, v, c, "#ff6a0e"); o(u, v-2, c*.4, "#ffd27a"); } }); },
       dai(x, y, X, Y, r) { ve(30, p => { const d = zig(x, y, X, Y, 26); net(d, r*1.3, "#3a0a00aa"); net(d, r*.7*(1-p), "#ff4d00"); net(d, r*.2, "#ffd27a"); }); },
       dan(x, y) { ve(6, () => { o(x, y, 12, "#ff4d00"); o(x-2, y-2, 6, "#ffd27a"); o(x+5, y+4, 4, "#240a04"); }); } },
+    venom: { no(x, y, r) { ve(30, p => { o(x, y, r, "#12301299"); o(x, y, r*.65*(1-p*.4), "#6fbf22"); for (let i = 0; i < 7; i++) { const a = i*P2/7; o(x+Math.cos(a)*r*p, y+Math.sin(a)*r*p, 9*(1-p)+2, "#b6ff4d"); } vong(x, y, r*(.5+p*.5), 4, "#ff1f8f"); }); },
+      dai(x, y, X, Y, r) { ve(22, p => { const d = [[x, y], [X, Y]]; net(d, r*1.5*(1-p), "#12301299"); net(d, r*.8*(1-p), "#6fbf22"); net(d, r*.25*(1-p), "#e4ffb0"); }); },
+      dan(x, y) { ve(6, () => { o(x, y, 11, "#3f7a14"); o(x-2, y-2, 6, "#b6ff4d"); }); } },
+    rong: { no(x, y, r) { ve(30, p => { g.globalCompositeOperation = "lighter"; o(x, y, r*(1-p*.4), "#b8340055"); o(x, y, r*.5*(1-p), "#ffd23a"); vong(x, y, r*(.4+p*.7), 6, "#ffe680"); tia(x+R(50), y-320, x, y, "#ff9a1eaa", "#fff", 40); }); },
+      dai(x, y, X, Y, r) { ve(22, p => { g.globalCompositeOperation = "lighter"; const d = [[x, y], [X, Y]]; net(d, r*1.4*(1-p), "#b8340077"); net(d, r*.5*(1-p), "#ffd23a"); }); },
+      dan(x, y) { ve(6, () => { o(x, y, 12, "#ff7b1f"); o(x, y, 6, "#fff3b0"); }); } },
     loi: { no(x, y, r) { ve(18, p => { g.globalCompositeOperation = "lighter"; o(x, y, r*(1-p*.4), "#1a55cc55"); tia(x+R(60), y-340, x, y, "#3a8cffaa", "#fff", 46);
           for (let i = 0; i < 6; i++) { const a = i*P2/6+R(.6); tia(x, y, x+Math.cos(a)*r*1.1, y+Math.sin(a)*r*1.1, "#3a8cff77", "#fff27a", 22); } }); },
       dai(x, y, X, Y, r) { ve(18, p => { g.globalCompositeOperation = "lighter"; for (let i = 0; i < 3; i++) tia(x, y, X, Y, "#3a8cff99", i ? "#fff27a" : "#fff", r); }); },
@@ -19636,4 +19739,38 @@ window.HEFX = (() => {
   };
   return E;
 })();
+</script>
+
+<style>
+.uoc.m3 .m3-tien.ve{display:flex;align-items:center;gap:6px;border:2px solid #665577;border-radius:14px;padding:2px 12px;font-size:20px}
+.uoc.m3 .m3-tien.ve span{display:flex;flex-direction:column;font-size:10px;line-height:1.1;text-align:left}
+.uoc.m3 .m3-tien.ve b{font-size:18px}
+.uoc.m3 .m3-tien.ve.on{border-color:#ffe9a0;box-shadow:0 0 10px #ffd16688}
+.uoc.m3 .m3-tin .m3-bh{border:2px solid #ffd166;border-radius:14px}
+.uoc.m3 [data-a="su"]{border:2px solid #fff3c0}
+.uoc.m3 .m3-loai{font-size:12px;font-weight:bold;color:#ffe9a8;text-align:center;margin:3px 0}
+.uoc.m3 .m3-quay button{border:3px solid #fff3c0;border-radius:40px}
+</style>
+<script>
+/* ===== BOSS RƠI NĂNG LƯỢNG: mỗi lần mất 20% máu, tổng các viên hồi 25% thanh năng lượng ===== */
+{
+const SO_VIEN = 5, TI_LE = .25, MOC = .2;
+const laBoss = q => !q.bot && !q.con && !q.nom && (q.trum || q.rongv || q.phara || q.ignis || q.warg || q.hk || q.rieu || q.ran || q.nt4);
+const cu = capNhat;
+capNhat = function () {
+  const kq = cu.apply(this, arguments);
+  if (sanh || thua || dung || chon || MP.khach) return kq;
+  for (const q of quai) {
+    if (!laBoss(q) || q.mau <= 0 || !q.mauMax) continue;
+    const moc = Math.floor((1-q.mau/q.mauMax)/MOC);
+    if (moc <= (q.mocNL || 0)) continue;
+    q.mocNL = moc;   // một đòn mạnh vượt nhiều mốc cũng chỉ rơi một đợt
+    const le = Math.random()*6.283;
+    for (let i = 0; i < SO_VIEN; i++) { const a = le+i*6.283/SO_VIEN, v = 7+Math.random()*4;
+      vatPham.push({loai:"nl", x:q.x, y:q.y, dx:Math.cos(a)*v, dy:Math.sin(a)*v, bay:24, hoi:Math.ceil(ta.nlMax*TI_LE/SO_VIEN/(q.nt4 ? 4 : 1))}); }
+    keu(700, .25, "sine", 1500, .08);
+  }
+  return kq;
+};
+}
 </script>
